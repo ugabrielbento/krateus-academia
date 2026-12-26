@@ -1,0 +1,25 @@
+{
+  "url": "https://github.com/ugabrielbento/crateus-academia",
+  "visibility": "PRIVATE",
+  "isPrivate": true,
+  "defaultBranch": "main",
+  "remote": "git@github.com:ugabrielbento/crateus-academia.git",
+  "initialCommit": "6010b1ed6d549383e1450f1610aa57bfac7778a0",
+  "initialCommitShort": "6010b1e",
+  "initialCommitMessage": "feat: linha de base KRATEUS FIT v15.1 com auditoria, midia e testes",
+  "visibilityVerifiedBeforePush": true,
+  "visibilityVerifiedAfterPush": true,
+  "isEmptyAfterPush": false,
+  "ignoredLocally": [
+    "sources/original/KRATEUS-FIT-v15.html",
+    "dist/",
+    "assets/originals/",
+    "assets/generated/",
+    "blender/**/*.blend",
+    "blender/**/frames/",
+    "reports/shots/",
+    "reports/**/*.png"
+  ],
+  "pushedFiles": 41,
+  "note": "Somente código, testes, documentação, metadados e hashes foram enviados; nenhuma mídia sem licença documentada foi publicada. O commit desta atualização de relatório é informado na resposta final."
+}

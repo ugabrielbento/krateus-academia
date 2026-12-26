@@ -9,7 +9,7 @@ Data local: 25/12/2026
 - Controle individual dos 897: `C:\Users\User\Documents\Projetos\Crateús Academia\data\controle-897.csv`
 - Repositório privado: `https://github.com/ugabrielbento/crateus-academia`
 - Branch: `main`
-- Commit inicial: registrado em `reports/github-push.json` e informado na resposta final desta entrega.
+- Commit inicial: `6010b1ed6d549383e1450f1610aa57bfac7778a0` (`6010b1e`), push confirmado em `origin/main`; visibilidade privada conferida antes e depois do envio. Metadados em `reports/github-push.json`.
 - Natureza: **linha de base v15.1 preservada**, não a versão final com 897 animações nem a anatomia v17+ aprovada.
 
 ## O que foi entregue
