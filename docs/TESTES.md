@@ -82,7 +82,7 @@ Geradas capturas sem relógio falso, offline: `reports/shots/desktop-home.png`, 
 
 ## Atualização v21 (26/12/2026) — conta local, onboarding, início por dia selecionado e Kettlebells 2D
 
-- `node scripts/build-v21.mjs`: PASS; `dist/KRATEUS-FIT-v21.html` com 77.842.614 bytes, `catalogCount: 743`, `totalGifExercises: 743`, `internetGifCount: 740`, `overriddenApprovedCount: 1`, `internetGifMissing: 0`.
+- `node scripts/build-v21.mjs`: PASS; `dist/KRATEUS-FIT-v21.html` com 77.917.397 bytes, `catalogCount: 743`, `totalGifExercises: 743`, `internetGifCount: 740`, `overriddenApprovedCount: 1`, `internetGifMissing: 0`.
 - `node tests/engine-v21.test.mjs`: 15/15 PASS; o caso novo cobre `planFromOnboarding` (mulher/glúteos → divisão feminina + ênfase; homem → divisão masculina; mulher/emagrecer → divisão feminina sem ênfase; fallback determinístico).
 - `node tests/e2e-v21.mjs`: 23/23 PASS em Chrome real. Casos novos/atualizados:
   - conta local por CPF (validação de CPF, senha mínima, confirmação, hash SHA-256 sem senha em texto puro), onboarding mulher/glúteos, plano no calendário, início de treino em dia futuro selecionado, Sair, login com CPF formatado, sessão retomada e persistência após recarregar; mobile 390×844 sem overflow em cadastro/onboarding;
@@ -93,3 +93,16 @@ Geradas capturas sem relógio falso, offline: `reports/shots/desktop-home.png`, 
 - Manifesto `data/gifs-internet.json`: `internetVideoGif: 0`, `internet2dGif: 3`; CSV atualizado nas 3 linhas Kettlebell.
 - Capturas de revisão visual em `reports/v21-auth/` (criar conta, onboarding desktop/mobile, calendário mulher/homem, dia selecionado, execução, login), sem erros de console.
 - Limitações: conta local única por navegador, sem backend, sem recuperação de senha e sem sincronização; o teste de autenticação usa Web Crypto (`crypto.subtle`) do Chrome/Edge offline. O Kettlebell Halo da ExerciseGIF tem marca-d'água (licença comercial não adquirida) e as ilustrações PasteLift não declaram licença de imagem; ambos ficam para uso local acadêmico sem redistribuição.
+
+## Atualização v21 (26/12/2026) — Estrada de Conquistas, perfil, 100 títulos e ranking por CPF
+
+- `node scripts/build-v21.mjs`: PASS; build com `src/v21/titles.js` embutido (`titlesChars`), 743 exercícios e 743 GIFs.
+- `node tests/engine-v21.test.mjs`: 15/15 PASS (mantém curadoria/planos e alternativas; o caso de onboarding continua coberto).
+- `node tests/rank-api.test.mjs`: 1/1 PASS — CPF inválido/duplicado, cadastro sem CPF/senha em texto puro no SQLite ou nas respostas, login com senha errada/certa, token antigo invalidado, sync de XP/streak/título, título bloqueado rejeitado, ranking sem CPF/senha, empate/ordem, perda de 20 pts por dia inteiro sem treino (piso 0), desconto mantido ao voltar e XP novo somado.
+- `node tests/profile-ranking.mjs`: 1/1 PASS em Chrome real com o servidor local — cadastro por CPF com nome/sobrenome registra no servidor automaticamente e não guarda CPF/senha em texto puro no `localStorage`; onboarding; perfil com 100 títulos; 26.000 XP desbloqueia 42 títulos e mostra “Próximo: Rainha da Flexão (faltam 500 XP)”; “Rei da Flexão” equipado aparece no perfil e no ranking (`#1`, 26.000 pts); recarga mantém; Sair/Entrar com CPF + senha restaura token/ranking; `/api/ranking` não expõe CPF. Captura: `reports/profile-online.png`.
+- `node tests/e2e-v21.mjs`: 23/23 PASS em Chrome real; casos novos:
+  - “Estrada de Conquistas com ofensiva, baú resgatável, XP e persistência”: 5 treinos concluídos → `#streakText` “🔥 5”, Semana 2 de 4, 1 semana concluída, 2 nós concluídos, 1 baú liberado, 8 bloqueados; baú não soma XP sozinho; “Resgatar +50 XP” → 1050 XP, nó `is-claimed`, toast e persistência após reload.
+  - “quinto treino libera o Baú da Semana 1”: ao concluir o 5º treino a tela de treino concluído mostra o gancho do baú; abrir “Ver progresso” exibe o baú resgatável e o resgate soma +50 XP (1000 → 1050).
+  - Perfil e Estrada no mobile 390×844 sem overflow; 100 títulos no perfil; cadastro por CPF sem CPF nem máscara no estado local/login/perfil/ranking; apagar histórico zera XP, baús, título equipado e (online) ranking/título.
+- Capturas: `reports/v21-auth/12-estrada-conquistas.png` (estrada/baú/semanas), `reports/profile-online.png` (perfil, ranking e títulos).
+- Limitações: ranking é API local HTTP; o servidor valida CPF/senha/título e formato do XP, mas confia no XP enviado pelo app; histórico de treinos não sincroniza entre dispositivos; sem recuperação de senha. O modo offline (file:// ou servidor estático) mantém estrada/perfil/títulos e informa que o ranking online está indisponível.

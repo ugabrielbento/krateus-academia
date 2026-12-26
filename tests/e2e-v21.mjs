@@ -118,7 +118,8 @@ await test('conta local: cadastro com CPF, onboarding mulher/glúteos, plano sem
   await page.locator('#onboardingView').waitFor({ state: 'visible' });
   let st = await stateOf(page);
   assert.equal(st.auth.account.login, null, 'CPF não é guardado em texto puro');
-  assert.equal(st.auth.account.loginType, 'cpf'); assert.equal(st.auth.account.loginMasked, '***.***.***-25');
+  assert.equal(st.auth.account.loginType, 'cpf'); assert.equal(st.auth.account.loginMasked, undefined, 'nem máscara de CPF fica guardada no estado local');
+  assert.equal('loginMasked' in st.auth.account, false, 'conta por CPF não guarda máscara');
   assert.match(st.auth.account.loginHash, /^sha256:/); assert.equal(st.auth.account.name, 'Maria'); assert.equal(st.auth.account.surname, 'Silva');
   assert.equal(st.auth.signedIn, true); assert.equal(st.auth.onboarded, false); assert.equal(st.profile, null);
   assert.ok(!/segredo1/.test(JSON.stringify(st.auth.account)), 'senha não é gravada em texto puro');
@@ -161,8 +162,8 @@ await test('conta local: cadastro com CPF, onboarding mulher/glúteos, plano sem
   await page.locator('#logoutBtn').click(); await page.waitForTimeout(100);
   assert.equal(await page.locator('#authView').isVisible(), true); assert.equal(await page.locator('#loginForm').isVisible(), true);
   assert.equal(await page.locator('#signupForm').isHidden(), true); assert.equal(await page.locator('#authTitle').innerText(), 'Entrar na sua conta');
-  assert.match(await page.locator('#loginAccountHint').innerText(), /Conta neste dispositivo: \*\*\*\.\*\*\*\.\*\*\*-25/);
-  assert.ok(!/529\.982\.247-25|52998224725/.test(await page.locator('#authView').innerText()), 'CPF não aparece na tela de login');
+  assert.match(await page.locator('#loginAccountHint').innerText(), /Conta neste dispositivo: Maria Silva/);
+  assert.ok(!/529\.982\.247-25|52998224725|\*\*\*\.\*\*\*/.test(await page.locator('#authView').innerText()), 'nenhum CPF ou máscara aparece na tela de login');
   await page.locator('#loginId').fill('529.982.247-25'); await page.locator('#loginPass').fill('errada1');
   await jsClick(page.locator('#loginForm button[type=submit]')); await page.waitForTimeout(150);
   assert.match(await page.locator('#loginError').innerText(), /inválidos/);

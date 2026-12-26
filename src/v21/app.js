@@ -31,13 +31,13 @@
 
   // ---------------- Conta local (offline) e cadastro rápido ----------------
   const AUTH_MIN_PASSWORD = 6;
-  const formatCpf = digits => String(digits).replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
   const cleanName = raw => String(raw ?? '').trim().replace(/\s+/g, ' ');
   const validNamePart = v => v.length >= 2 && v.length <= 40 && /^[\p{L}][\p{L}\s'.-]*$/u.test(v);
-  const loginLabel = account => {
-    if (!account) return '';
-    if (account.loginType === 'cpf') return account.loginMasked || (account.login && /^\d{11}$/.test(account.login) ? `***.***.***-${account.login.slice(-2)}` : 'CPF cadastrado');
-    return account.login || '';
+  const accountPublicLabel = account => {
+    if (!account) return 'Conta local';
+    const full = [cleanName(account.name), cleanName(account.surname)].filter(Boolean).join(' ');
+    if (full) return full;
+    return account.login && account.loginType !== 'cpf' ? account.login : 'Conta local protegida';
   };
   function freshOnline() {
     return { token: null, rank: null, score: null, titleCount: 0, syncedAt: null, lastError: '', rankingAt: null, rankingError: '' };
@@ -137,7 +137,7 @@
           account: acc && (acc.login || acc.loginHash) && acc.passwordHash && acc.salt
             ? {
               login: acc.login ? String(acc.login) : null, loginType: ['email', 'cpf', 'username'].includes(acc.loginType) ? acc.loginType : 'username',
-              loginHash: acc.loginHash ? String(acc.loginHash) : null, loginMasked: acc.loginMasked ? String(acc.loginMasked) : null,
+              loginHash: acc.loginHash ? String(acc.loginHash) : null,
               name: cleanName(acc.name), surname: cleanName(acc.surname), role: acc.role === 'teacher' ? 'teacher' : 'student',
               salt: String(acc.salt), passwordHash: String(acc.passwordHash), createdAt: acc.createdAt || null,
             }
@@ -236,14 +236,18 @@
     if (res.ok && res.token) { setOnlineToken(res.token); applyOnlineProfile(res.profile); return { ok: true }; }
     return { ok: false, error: res.error || '' };
   }
-  async function syncOnlineProfile() {
+  async function syncOnlineProfile({ reset = false } = {}) {
     if (!API_AVAILABLE) return { ok: false, offline: true, error: 'Ranking online disponível somente pelo servidor.' };
     const token = state.online?.token;
     if (!token) return { ok: false, error: 'Perfil do ranking ainda não ativado.' };
     const who = profileIdentity();
     const res = await apiRequest('/api/sync', {
       method: 'POST', token,
-      body: { name: who.name, surname: who.surname, xp: Math.max(0, Math.floor(state.xp || 0)), streak: computeStreak(), equippedTitle: TitlesNS.normalizeEquipped(state.equippedTitle, state.xp), today: todayStr() },
+      body: {
+        name: who.name, surname: who.surname, xp: reset ? 0 : Math.max(0, Math.floor(state.xp || 0)),
+        streak: reset ? 0 : computeStreak(), equippedTitle: reset ? null : TitlesNS.normalizeEquipped(state.equippedTitle, state.xp),
+        reset: Boolean(reset), today: todayStr(),
+      },
     });
     if (res.ok) { applyOnlineProfile(res.profile); save(); if ($('#profileDialog')?.open) renderProfile(); return { ok: true }; }
     state.online = { ...freshOnline(), ...(state.online || {}) };
@@ -274,7 +278,7 @@
     $('#loginError').textContent = '';
     $('#signupError').textContent = '';
     const hint = $('#loginAccountHint');
-    if (hint) hint.textContent = hasAccount ? `Conta neste dispositivo: ${loginLabel(state.auth.account)}` : '';
+    if (hint) hint.textContent = hasAccount ? `Conta neste dispositivo: ${accountPublicLabel(state.auth.account)}` : '';
     renderPublicTeachers();
   }
   function syncOnboardingGoalVisibility() {
@@ -315,7 +319,7 @@
       const hadPlan = hasExistingData(state);
       const isTeacher = Boolean($('#signupTeacher')?.checked);
       state.auth.account = {
-        login: isCpf ? null : id.login, loginType: id.type, loginHash, loginMasked: isCpf ? `***.***.***-${id.login.slice(-2)}` : null,
+        login: isCpf ? null : id.login, loginType: id.type, loginHash,
         name, surname, salt, passwordHash, createdAt: new Date().toISOString(), role: isTeacher ? 'teacher' : 'student',
       };
       state.auth.signedIn = true; state.auth.legacy = false;
@@ -355,7 +359,7 @@
       // Contas antigas com CPF em texto puro migram para hash local no primeiro login.
       if (acc.loginType === 'cpf' && !acc.loginHash && id.type === 'cpf') {
         const lh = await hashPassword('cpf:' + id.login, acc.salt);
-        if (lh) { acc.loginHash = lh; acc.loginMasked = `***.***.***-${id.login.slice(-2)}`; acc.login = null; }
+        if (lh) { acc.loginHash = lh; acc.login = null; }
       }
       state.auth.signedIn = true; save();
       if (id.type === 'cpf' && API_AVAILABLE) { await serverLoginAccount(id.login, pass); save(); }
@@ -1169,7 +1173,7 @@
     const initials = who.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'K';
     const online = { ...freshOnline(), ...(state.online || {}) };
     const onlineActive = Boolean(online.token);
-    const accountHint = acc.loginType === 'cpf' ? `CPF protegido (${loginLabel(acc)})` : (acc.login ? `Conta: ${acc.login}` : 'Conta local');
+    const accountHint = acc.loginType === 'cpf' ? 'Conta local protegida' : (acc.login ? `Conta: ${acc.login}` : 'Conta local');
     let onlineHtml;
     if (!API_AVAILABLE) {
       onlineHtml = `<p class="rank-offline" id="rankOfflineNote">Ranking online indisponível neste modo offline. Para entrar no ranking, abra o app pelo servidor local (<code>node scripts/rank-server.mjs</code>) e acesse <code>http://127.0.0.1:8770/</code>. Seus títulos, XP e ofensiva continuam salvos neste dispositivo.</p>`;
@@ -1179,12 +1183,11 @@
         ${online.lastError ? `<p class="form-error" role="alert">${esc(online.lastError)}</p>` : ''}
         <div class="rank-actions"><button type="button" id="refreshRankBtn" class="ghost compact">Atualizar ranking</button></div>`;
     } else {
-      const rawCpf = acc.loginType === 'cpf' && acc.login && /^\d{11}$/.test(acc.login) ? acc.login : '';
-      onlineHtml = `<p class="plan-help">Você ainda não está no ranking online. Ative com CPF, nome e sobrenome: o CPF é validado e guardado apenas como hash, sem aparecer no ranking.</p>
+      onlineHtml = `<p class="plan-help">Você ainda não está no ranking online. Ative com nome, sobrenome e CPF (validado e guardado apenas como hash, sem aparecer no perfil nem no ranking).</p>
         <div class="rank-activate" id="rankActivateForm">
           <label>Nome<input id="rankName" type="text" maxlength="40" value="${esc(cleanName(acc.name))}" placeholder="Seu nome"></label>
           <label>Sobrenome<input id="rankSurname" type="text" maxlength="40" value="${esc(cleanName(acc.surname))}" placeholder="Seu sobrenome"></label>
-          <label class="full">CPF<input id="rankCpf" type="text" inputmode="numeric" value="${esc(rawCpf ? formatCpf(rawCpf) : '')}" placeholder="000.000.000-00"></label>
+          <label class="full">CPF (usado só para ativar)<input id="rankCpf" type="text" inputmode="numeric" value="" autocomplete="off" placeholder="000.000.000-00"></label>
           <label class="full">Senha da conta<input id="rankPass" type="password" autocomplete="current-password" placeholder="Sua senha"></label>
         </div>
         <p id="rankActivateMsg" class="form-error" role="alert"></p>
@@ -1242,11 +1245,14 @@
   function clearTrainingHistory() {
     state.sessions = []; state.cycles = []; state.programStart = null; state.nextCycleSettings = null; state.activeSessionId = null;
     state.xp = 0; state.lastLoads = {}; state.lastReps = {}; state.clearedHistory = {}; state.chests = {}; state.equippedTitle = null; state.legacyLog = []; state.legacyMarks = {}; state.restChoices = {};
+    if (state.online) state.online = { ...freshOnline(), token: state.online.token || null };
     save();
     ui.view = 'home'; ui.completedSessionId = null; ui.editingSet = null; ui.currentExIndex = 0; ui.selectedDate = todayStr(); ui.month = monthKeyOf(todayStr());
     $('#progressDialog').close();
     render();
     showToast('Histórico de treinos apagado.');
+    // XP zerado também zera ranking/título no servidor e bloqueia os títulos de novo.
+    if (API_AVAILABLE && state.online?.token) { (async () => { const r = await syncOnlineProfile({ reset: true }); if (r.ok) await refreshRanking(); })(); }
   }
 
   // ---------------- Plano (nível, equipamento, limitações, ênfase) ----------------
