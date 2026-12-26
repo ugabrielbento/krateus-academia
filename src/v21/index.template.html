@@ -24,16 +24,22 @@
       <button type="submit" class="primary">Entrar</button>
     </form>
     <form id="signupForm" class="auth-form" novalidate hidden>
+      <label for="signupName">Nome</label>
+      <input id="signupName" type="text" autocomplete="given-name" maxlength="40" placeholder="Como você quer aparecer no perfil">
+      <label for="signupSurname">Sobrenome</label>
+      <input id="signupSurname" type="text" autocomplete="family-name" maxlength="40" placeholder="Seu sobrenome">
       <label for="signupId">CPF, usuário ou e-mail</label>
       <input id="signupId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Ex.: 123.456.789-00, usuario ou nome@email.com">
       <label for="signupPass">Senha (mínimo 6 caracteres)</label>
       <input id="signupPass" type="password" autocomplete="new-password" placeholder="Crie uma senha">
       <label for="signupPass2">Confirmar senha</label>
       <input id="signupPass2" type="password" autocomplete="new-password" placeholder="Repita a senha">
+      <label class="check-line"><input type="checkbox" id="signupTeacher"> <span>Sou professor(a) de Educação Física / personal trainer</span></label>
       <p id="signupError" class="form-error" role="alert"></p>
       <button type="submit" class="primary">Criar conta e continuar</button>
     </form>
     <p class="auth-note">Conta local e offline neste dispositivo: os dados ficam salvos somente neste navegador. A senha é guardada como hash; não há recuperação por e-mail.</p>
+    <div id="authTeachers" class="teachers-block" hidden></div>
   </div>
 </section>
 
@@ -79,7 +85,7 @@
   <header class="app-header">
     <button class="brand" id="brandHome" type="button" aria-label="KRATEUS FIT — ir para o calendário">KRATEUS <i>FIT</i></button>
     <div class="header-actions">
-      <button class="xp-chip" id="xpChip" type="button" aria-label="Progresso e gamificação"><span id="xpText">0 XP</span></button>
+      <button class="xp-chip" id="xpChip" type="button" aria-label="Progresso e gamificação"><span id="streakText" class="streak-chip" hidden></span><span id="xpText">0 XP</span></button>
       <button class="ghost compact logout-btn" id="logoutBtn" type="button" aria-label="Sair da conta">Sair</button>
     </div>
   </header>
@@ -121,8 +127,11 @@
       <div><b id="planSummary">Plano de hipertrofia</b><small id="planCycleInfo"></small><small id="planPendingNote" hidden></small></div>
       <button id="openPlan" class="ghost" type="button">Ajustar plano</button>
     </section>
+    <section id="homeTeachers" class="card teachers-block" aria-label="Professores" hidden></section>
     <p class="day-note" style="margin:10px 0 6px;font-size:12px;color:#b7cbe4">O treino semanal é montado a partir do seu cadastro. Escolha um dia no calendário e toque em <b>Iniciar treino</b>.</p>
   </section>
+
+  <section id="teacherView" class="view" aria-label="Painel do professor" hidden></section>
 
   <section id="executionView" class="view" aria-label="Execução do treino" hidden>
     <div class="exec-top">
@@ -190,11 +199,18 @@
   </section>
 </main>
 
+<div id="exerciseHoverPreview" class="ex-hover-preview" hidden aria-hidden="true">
+  <img id="exerciseHoverImg" alt="">
+  <small id="exerciseHoverName"></small>
+</div>
+
 <nav id="dock" aria-label="Navegação principal">
   <button id="navHome" type="button" class="active" aria-current="page">Início</button>
   <button id="openlib" type="button">Biblioteca</button>
   <button id="openAnatomy" type="button">Anatomia 3D</button>
   <button id="openIMC" type="button">IMC</button>
+  <button id="openProfile" type="button">Perfil</button>
+  <button id="navTeacher" type="button" hidden>Professor</button>
 </nav>
 
 <!-- Plano de hipertrofia -->
@@ -246,6 +262,12 @@
   <div id="progressContent"></div>
 </dialog>
 
+<!-- Perfil, títulos e ranking -->
+<dialog id="profileDialog" aria-labelledby="profileTitle">
+  <div class="row"><div><em>PERFIL</em><h2 id="profileTitle">Meu perfil</h2></div><button id="profileClose" type="button" aria-label="Fechar">×</button></div>
+  <div id="profileContent"></div>
+</dialog>
+
 <!-- Resumo de treino concluído -->
 <dialog id="summaryDialog" aria-labelledby="summaryTitle">
   <div class="row"><div><em>HISTÓRICO</em><h2 id="summaryTitle">Resumo do treino</h2></div><button id="summaryClose" type="button" aria-label="Fechar">×</button></div>
@@ -257,6 +279,25 @@
   <div class="row"><div><em>ALTERNATIVA</em><h2 id="swapTitle">Trocar exercício</h2></div><button id="swapClose" type="button" aria-label="Fechar">&times;</button></div>
   <p id="swapMsg" class="muted"></p>
   <div id="swapList"></div>
+</dialog>
+
+<!-- Cancelar treino em andamento -->
+<dialog id="cancelSessionDialog" aria-labelledby="cancelSessionTitle">
+  <div class="row"><div><em>TREINO EM ANDAMENTO</em><h2 id="cancelSessionTitle">Cancelar treino?</h2></div><button id="cancelSessionClose" type="button" aria-label="Fechar">&times;</button></div>
+  <p class="muted">O treino será encerrado sem conclusão, as séries já registradas serão descartadas e a data ficará marcada como falta. Essa ação não pode ser desfeita.</p>
+  <div class="row"><button id="cancelSessionKeep" type="button" class="ghost compact">Manter treino</button><button id="cancelSessionConfirm" type="button" class="ghost compact danger">Cancelar treino</button></div>
+</dialog>
+
+<!-- Perfil público do professor -->
+<dialog id="teacherProfileDialog" aria-labelledby="teacherProfileTitle">
+  <div class="row"><div><em>PROFESSOR</em><h2 id="teacherProfileTitle">Perfil do professor</h2></div><button id="teacherProfileClose" type="button" aria-label="Fechar">×</button></div>
+  <div id="teacherProfileContent"></div>
+</dialog>
+
+<!-- Aluno do professor -->
+<dialog id="teacherStudentDialog" aria-labelledby="teacherStudentTitle">
+  <div class="row"><div><em>PROFESSOR</em><h2 id="teacherStudentTitle">Aluno</h2></div><button id="teacherStudentClose" type="button" aria-label="Fechar">×</button></div>
+  <div id="teacherStudentContent"></div>
 </dialog>
 
 <!-- Cronômetro de descanso -->
@@ -294,10 +335,10 @@
   <input id="query" type="search" placeholder="Exercício, músculo ou equipamento" aria-label="Buscar exercícios">
   <div id="filters"></div>
   <div class="row"><b id="total" aria-live="polite"></b><button id="resetLib" type="button">Limpar filtros</button></div>
-  <p>Alertas indicam dados ausentes, imagens repetidas ou medidas a conferir. A revisão humana das instruções permanece pendente. Nenhum visualizador 3D é usado aqui; os GIFs de execução ficam em área separada.</p>
+  <p>A revisão humana das instruções permanece pendente. Nenhum visualizador 3D é usado aqui; os GIFs de execução ficam em área separada.</p>
   <div id="listLib"></div>
   <div class="row"><button id="prevLib" type="button">Anterior</button><small id="pageLib"></small><button id="nextLib" type="button">Próxima</button></div>
-  <p><a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">Fonte e licença dos dados</a> · Textos traduzidos automaticamente com correções de termos, sujeitos a erros. GIFs da internet: © Gym visual — gymvisual.com, © ExerciseGIF — exercisegif.com e © PasteLift — get.pastelift.com (uso local acadêmico, sem redistribuição pública); nenhuma imagem genérica preenche lacunas.</p>
+  <p><a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">Fonte e licença dos dados</a> · GIFs da internet: © Gym visual — gymvisual.com, © ExerciseGIF — exercisegif.com e © PasteLift — get.pastelift.com (uso local acadêmico, sem redistribuição pública); nenhuma imagem genérica preenche lacunas.</p>
 </dialog>
 
 <!-- Anatomia 3D interativa (preservada da v20; câmera corrigida no runtime) -->
@@ -322,6 +363,7 @@
 <script>/*__ENGINE__*/</script>
 <script>/*__ANATOMY__*/</script>
 <script>/*__LIBRARY__*/</script>
+<script>/*__TITLES__*/</script>
 <script>/*__APP__*/</script>
 </body>
 </html>

@@ -3,6 +3,8 @@
 (() => {
   'use strict';
   const EngineNS = globalThis.KrateusEngine;
+  const TitlesNS = globalThis.KrateusTitles;
+  const API_AVAILABLE = typeof location !== 'undefined' && /^https?:$/.test(location.protocol);
   // Os 4 GIFs originais aprovados (ou seus substitutos explícitos, como Leg_Press) influenciam a
   // escolha do plano; os demais GIFs da internet apenas ilustram o exercício selecionado.
   const approvedMediaIds = new Set(Object.keys(MEDIA_GIFS || {}).filter(id => (GIF_META?.[id]?.kind || 'approved') === 'approved' || GIF_META?.[id]?.planPreferred));
@@ -30,7 +32,16 @@
   // ---------------- Conta local (offline) e cadastro rápido ----------------
   const AUTH_MIN_PASSWORD = 6;
   const formatCpf = digits => String(digits).replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
-  const loginLabel = account => account ? (account.loginType === 'cpf' ? formatCpf(account.login) : account.login) : '';
+  const cleanName = raw => String(raw ?? '').trim().replace(/\s+/g, ' ');
+  const validNamePart = v => v.length >= 2 && v.length <= 40 && /^[\p{L}][\p{L}\s'.-]*$/u.test(v);
+  const loginLabel = account => {
+    if (!account) return '';
+    if (account.loginType === 'cpf') return account.loginMasked || (account.login && /^\d{11}$/.test(account.login) ? `***.***.***-${account.login.slice(-2)}` : 'CPF cadastrado');
+    return account.login || '';
+  };
+  function freshOnline() {
+    return { token: null, rank: null, score: null, titleCount: 0, syncedAt: null, lastError: '', rankingAt: null, rankingError: '' };
+  }
   function isValidCpf(cpf) {
     if (!/^\d{11}$/.test(cpf) || /^(\d)\1{10}$/.test(cpf)) return false;
     const check = len => {
@@ -68,6 +79,7 @@
     return 'sha256:' + [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
   }
   function freshAuth() { return { account: null, signedIn: false, onboarded: false, legacy: false }; }
+  function freshTeacherData() { return { xp: 0, classes: 0, students: [], photo: null }; }
 
   const STORAGE_KEY = 'kfsetsV8';
   const LEGACY_BACKUP_KEY = 'kfsetsV8:pre-v21';
@@ -79,8 +91,9 @@
     return {
       schema: SCHEMA, anatomyModel: 'male', trainingTemplate: 'male', level: 'intermediate', equipment: 'academy',
       limitations: [], lowerEmphasis: false, nextCycleSettings: null, programStart: null, cycles: [], sessions: [],
-      activeSessionId: null, xp: 0, lastLoads: {}, lastReps: {}, clearedHistory: {}, imc: [], sound: true, legacyLog: [], legacyMarks: {},
-      restChoices: {}, auth: freshAuth(), profile: null,
+      activeSessionId: null, xp: 0, lastLoads: {}, lastReps: {}, clearedHistory: {}, chests: {}, imc: [], sound: true, legacyLog: [], legacyMarks: {},
+      restChoices: {}, auth: freshAuth(), profile: null, equippedTitle: null, online: freshOnline(), ranking: [],
+      teachers: [], teacherData: freshTeacherData(),
     };
   }
   function hasExistingData(raw) {
@@ -101,6 +114,14 @@
       st.lastLoads = st.lastLoads && typeof st.lastLoads === 'object' ? st.lastLoads : {};
       st.lastReps = st.lastReps && typeof st.lastReps === 'object' ? st.lastReps : {};
       st.clearedHistory = st.clearedHistory && typeof st.clearedHistory === 'object' ? st.clearedHistory : {};
+      st.chests = st.chests && typeof st.chests === 'object' && !Array.isArray(st.chests) ? st.chests : {};
+      st.equippedTitle = typeof st.equippedTitle === 'string' ? st.equippedTitle : null;
+      const rawOnline = raw.online && typeof raw.online === 'object' ? raw.online : {};
+      st.online = { ...freshOnline(), ...rawOnline, rank: Number.isFinite(rawOnline.rank) ? rawOnline.rank : null, score: Number.isFinite(rawOnline.score) ? rawOnline.score : null, titleCount: Number.isFinite(rawOnline.titleCount) ? rawOnline.titleCount : 0 };
+      st.ranking = Array.isArray(raw.ranking) ? raw.ranking : [];
+      st.teachers = Array.isArray(raw.teachers) ? raw.teachers : [];
+      const rawTd = raw.teacherData && typeof raw.teacherData === 'object' ? raw.teacherData : {};
+      st.teacherData = { ...freshTeacherData(), ...rawTd, xp: Number.isFinite(rawTd.xp) ? rawTd.xp : 0, classes: Number.isFinite(rawTd.classes) ? rawTd.classes : 0, students: Array.isArray(rawTd.students) ? rawTd.students : [] };
       st.imc = Array.isArray(st.imc) ? st.imc : [];
       st.legacyLog = Array.isArray(st.legacyLog) ? st.legacyLog : [];
       st.legacyMarks = st.legacyMarks && typeof st.legacyMarks === 'object' ? st.legacyMarks : {};
@@ -113,8 +134,13 @@
       if (raw.auth && typeof raw.auth === 'object') {
         const acc = raw.auth.account;
         st.auth = {
-          account: acc && acc.login && acc.passwordHash && acc.salt
-            ? { login: String(acc.login), loginType: ['email', 'cpf', 'username'].includes(acc.loginType) ? acc.loginType : 'username', salt: String(acc.salt), passwordHash: String(acc.passwordHash), createdAt: acc.createdAt || null }
+          account: acc && (acc.login || acc.loginHash) && acc.passwordHash && acc.salt
+            ? {
+              login: acc.login ? String(acc.login) : null, loginType: ['email', 'cpf', 'username'].includes(acc.loginType) ? acc.loginType : 'username',
+              loginHash: acc.loginHash ? String(acc.loginHash) : null, loginMasked: acc.loginMasked ? String(acc.loginMasked) : null,
+              name: cleanName(acc.name), surname: cleanName(acc.surname), role: acc.role === 'teacher' ? 'teacher' : 'student',
+              salt: String(acc.salt), passwordHash: String(acc.passwordHash), createdAt: acc.createdAt || null,
+            }
             : null,
           signedIn: Boolean(raw.auth.signedIn || raw.auth.legacy), onboarded: Boolean(raw.auth.onboarded), legacy: Boolean(raw.auth.legacy),
         };
@@ -161,19 +187,95 @@
   }
   const toast = showToast;
 
+  // ---------------- Ranking online (API local opcional) ----------------
+  function profileIdentity() {
+    const acc = state.auth?.account || {};
+    const name = cleanName(acc.name) || 'Atleta';
+    const surname = cleanName(acc.surname);
+    return { name, surname, full: [name, surname].filter(Boolean).join(' ') };
+  }
+  function setOnlineToken(token) {
+    state.online = { ...freshOnline(), ...(state.online || {}), token: token || null, lastError: '' };
+  }
+  function applyOnlineProfile(profile) {
+    if (!profile) return;
+    state.online = { ...freshOnline(), ...(state.online || {}) };
+    if (Number.isFinite(profile.rank)) state.online.rank = profile.rank;
+    if (Number.isFinite(profile.score)) state.online.score = profile.score;
+    if (Number.isFinite(profile.titleCount)) state.online.titleCount = profile.titleCount;
+    if (profile.name && state.auth?.account) { state.auth.account.name = cleanName(profile.name); state.auth.account.surname = cleanName(profile.surname || ''); }
+    const normalized = TitlesNS.normalizeEquipped(profile.equippedTitle, state.xp);
+    if (normalized) state.equippedTitle = normalized;
+    else if (profile.equippedTitle === null) state.equippedTitle = TitlesNS.normalizeEquipped(state.equippedTitle, state.xp);
+    state.online.syncedAt = new Date().toISOString();
+    state.online.lastError = '';
+  }
+  async function apiRequest(path, { method = 'GET', body = null, token = null } = {}) {
+    if (!API_AVAILABLE) return { ok: false, offline: true, error: 'Ranking online disponível somente quando o app é aberto pelo servidor.' };
+    const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 5000);
+    try {
+      const headers = {};
+      if (body) headers['Content-Type'] = 'application/json';
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: ctrl.signal });
+      let data = null; try { data = await res.json(); } catch { /* resposta sem JSON */ }
+      if (!res.ok) return { ok: false, status: res.status, error: (data && data.error) || `Falha no servidor (${res.status}).` };
+      return { ok: true, ...(data || {}) };
+    } catch { return { ok: false, offline: true, error: 'Ranking online indisponível. Verifique se o servidor de ranking está ligado.' }; }
+    finally { clearTimeout(timer); }
+  }
+  async function activateRankingAccount(cpf, password, name, surname) {
+    let res = await apiRequest('/api/register', { method: 'POST', body: { cpf, name, surname, password } });
+    if (!res.ok && res.status === 409) res = await apiRequest('/api/login', { method: 'POST', body: { cpf, password } });
+    if (res.ok && res.token) { setOnlineToken(res.token); applyOnlineProfile(res.profile); return { ok: true }; }
+    state.online = { ...freshOnline(), ...(state.online || {}), lastError: res.error || 'Não foi possível ativar o ranking.' };
+    return { ok: false, error: res.error || 'Não foi possível ativar o ranking.' };
+  }
+  async function serverLoginAccount(cpf, password) {
+    const res = await apiRequest('/api/login', { method: 'POST', body: { cpf, password } });
+    if (res.ok && res.token) { setOnlineToken(res.token); applyOnlineProfile(res.profile); return { ok: true }; }
+    return { ok: false, error: res.error || '' };
+  }
+  async function syncOnlineProfile() {
+    if (!API_AVAILABLE) return { ok: false, offline: true, error: 'Ranking online disponível somente pelo servidor.' };
+    const token = state.online?.token;
+    if (!token) return { ok: false, error: 'Perfil do ranking ainda não ativado.' };
+    const who = profileIdentity();
+    const res = await apiRequest('/api/sync', {
+      method: 'POST', token,
+      body: { name: who.name, surname: who.surname, xp: Math.max(0, Math.floor(state.xp || 0)), streak: computeStreak(), equippedTitle: TitlesNS.normalizeEquipped(state.equippedTitle, state.xp), today: todayStr() },
+    });
+    if (res.ok) { applyOnlineProfile(res.profile); save(); if ($('#profileDialog')?.open) renderProfile(); return { ok: true }; }
+    state.online = { ...freshOnline(), ...(state.online || {}) };
+    if (res.status === 401) { state.online.token = null; state.online.lastError = 'Sessão do ranking expirada. Entre novamente com CPF ou reative abaixo.'; }
+    else state.online.lastError = res.error || 'Ranking online indisponível.';
+    save(); if ($('#profileDialog')?.open) renderProfile();
+    return res;
+  }
+  async function refreshRanking() {
+    if (!API_AVAILABLE) return { ok: false, offline: true, error: 'Ranking online disponível somente pelo servidor.' };
+    const res = await apiRequest(`/api/ranking?date=${encodeURIComponent(todayStr())}`, { token: state.online?.token || null });
+    state.online = { ...freshOnline(), ...(state.online || {}) };
+    if (res.ok) { state.ranking = Array.isArray(res.ranking) ? res.ranking : []; state.online.rankingAt = new Date().toISOString(); state.online.rankingError = ''; }
+    else state.online.rankingError = res.error || 'Ranking indisponível.';
+    save(); if ($('#profileDialog')?.open) renderProfile();
+    return res;
+  }
+
   // ---------------- Login, cadastro e onboarding ----------------
   function renderAuth() {
     const hasAccount = Boolean(state.auth.account);
     $('#authTitle').textContent = hasAccount ? 'Entrar na sua conta' : 'Criar sua conta';
     $('#authLead').textContent = hasAccount
       ? 'Use o CPF, usuário ou e-mail cadastrado neste dispositivo e sua senha para continuar de onde parou.'
-      : 'Primeiro acesso neste dispositivo. Crie sua conta local (CPF, usuário ou e-mail + senha) para montar seu treino semanal.';
+      : 'Primeiro acesso neste dispositivo. Crie sua conta com nome, sobrenome e CPF, usuário ou e-mail + senha para montar seu treino e seu perfil.';
     $('#loginForm').hidden = !hasAccount;
     $('#signupForm').hidden = hasAccount;
     $('#loginError').textContent = '';
     $('#signupError').textContent = '';
     const hint = $('#loginAccountHint');
     if (hint) hint.textContent = hasAccount ? `Conta neste dispositivo: ${loginLabel(state.auth.account)}` : '';
+    renderPublicTeachers();
   }
   function syncOnboardingGoalVisibility() {
     const male = $('input[name="onboardGender"]:checked')?.value === 'male';
@@ -188,7 +290,7 @@
     syncOnboardingGoalVisibility();
   }
   function goToHomeAfterAuth() {
-    today = todayStr(); ui.view = 'home'; ui.month = monthKeyOf(today); ui.selectedDate = today;
+    today = todayStr(); ui.view = isTeacherAccount() ? 'teacher' : 'home'; ui.month = monthKeyOf(today); ui.selectedDate = today;
     ui.currentExIndex = 0; ui.editingSet = null; ui.completedSessionId = null; ui.busy = false;
     ensureCycles(today);
     render();
@@ -197,6 +299,9 @@
     e.preventDefault();
     const err = $('#signupError'); err.textContent = '';
     if (state.auth.account) { err.textContent = 'Já existe uma conta local neste dispositivo. Entre com ela.'; renderAuth(); return; }
+    const name = cleanName($('#signupName').value), surname = cleanName($('#signupSurname').value);
+    if (!validNamePart(name)) { err.textContent = 'Informe seu nome (de 2 a 40 letras).'; $('#signupName').focus(); return; }
+    if (!validNamePart(surname)) { err.textContent = 'Informe seu sobrenome (de 2 a 40 letras).'; $('#signupSurname').focus(); return; }
     const id = normalizeLogin($('#signupId').value); if (id.error) { err.textContent = id.error; return; }
     const pass = $('#signupPass').value, pass2 = $('#signupPass2').value;
     if (pass.length < AUTH_MIN_PASSWORD) { err.textContent = `A senha precisa ter pelo menos ${AUTH_MIN_PASSWORD} caracteres.`; return; }
@@ -204,12 +309,27 @@
     const btn = $('#signupForm button[type=submit]'); if (btn) btn.disabled = true;
     try {
       const salt = randomSalt(); const passwordHash = await hashPassword(pass, salt);
-      if (!passwordHash) { err.textContent = 'Não foi possível proteger a senha neste navegador. Use Chrome ou Edge atualizado.'; return; }
+      const isCpf = id.type === 'cpf';
+      const loginHash = isCpf ? await hashPassword('cpf:' + id.login, salt) : null;
+      if (!passwordHash || (isCpf && !loginHash)) { err.textContent = 'Não foi possível proteger a senha neste navegador. Use Chrome ou Edge atualizado.'; return; }
       const hadPlan = hasExistingData(state);
-      state.auth.account = { login: id.login, loginType: id.type, salt, passwordHash, createdAt: new Date().toISOString() };
+      const isTeacher = Boolean($('#signupTeacher')?.checked);
+      state.auth.account = {
+        login: isCpf ? null : id.login, loginType: id.type, loginHash, loginMasked: isCpf ? `***.***.***-${id.login.slice(-2)}` : null,
+        name, surname, salt, passwordHash, createdAt: new Date().toISOString(), role: isTeacher ? 'teacher' : 'student',
+      };
       state.auth.signedIn = true; state.auth.legacy = false;
       state.auth.onboarded = Boolean(state.auth.onboarded || hadPlan);
-      save(); e.target.reset();
+      if (isTeacher) {
+        state.auth.onboarded = true;
+        state.profile = state.profile || { gender: 'male', goal: 'teacher', goalLabel: 'Professor(a)', level: 'intermediate', equipment: 'academy' };
+        ensureTeacherData(); syncPublicTeacherProfile();
+      }
+      state.online = freshOnline(); state.ranking = []; state.equippedTitle = null;
+      save();
+      // Conta por CPF entra automaticamente no ranking online quando o servidor está disponível.
+      if (isCpf && API_AVAILABLE) { await activateRankingAccount(id.login, pass, name, surname); save(); }
+      e.target.reset();
       if (state.auth.onboarded) goToHomeAfterAuth(); else render();
     } catch { err.textContent = 'Não foi possível criar a conta. Tente novamente.'; }
     finally { if (btn) btn.disabled = false; }
@@ -224,8 +344,22 @@
     const btn = $('#loginForm button[type=submit]'); if (btn) btn.disabled = true;
     try {
       const passwordHash = await hashPassword(pass, acc.salt);
-      if (id.login !== acc.login || !passwordHash || passwordHash !== acc.passwordHash) { err.textContent = 'CPF, usuário, e-mail ou senha inválidos.'; return; }
-      state.auth.signedIn = true; save(); e.target.reset(); goToHomeAfterAuth();
+      let loginOk = false;
+      if (acc.loginType === 'cpf') {
+        if (id.type === 'cpf') {
+          if (acc.loginHash) loginOk = (await hashPassword('cpf:' + id.login, acc.salt)) === acc.loginHash;
+          else if (acc.login && /^\d{11}$/.test(acc.login)) loginOk = id.login === acc.login;
+        }
+      } else loginOk = id.login === acc.login;
+      if (!loginOk || !passwordHash || passwordHash !== acc.passwordHash) { err.textContent = 'CPF, usuário, e-mail ou senha inválidos.'; return; }
+      // Contas antigas com CPF em texto puro migram para hash local no primeiro login.
+      if (acc.loginType === 'cpf' && !acc.loginHash && id.type === 'cpf') {
+        const lh = await hashPassword('cpf:' + id.login, acc.salt);
+        if (lh) { acc.loginHash = lh; acc.loginMasked = `***.***.***-${id.login.slice(-2)}`; acc.login = null; }
+      }
+      state.auth.signedIn = true; save();
+      if (id.type === 'cpf' && API_AVAILABLE) { await serverLoginAccount(id.login, pass); save(); }
+      e.target.reset(); goToHomeAfterAuth();
     } catch { err.textContent = 'Não foi possível entrar. Tente novamente.'; }
     finally { if (btn) btn.disabled = false; }
   }
@@ -252,6 +386,164 @@
     goToHomeAfterAuth();
     const structure = plan.template === 'female' ? '3 dias de glúteos e inferiores, 2 de superiores' : '3 dias de superiores, 2 de inferiores';
     showToast(`Plano montado: ${structure}.`, 3600);
+  }
+
+  // ---------------- Ala do professor ----------------
+  function isTeacherAccount() { return state.auth?.account?.role === 'teacher'; }
+  function ensureTeacherData() {
+    if (!state.teacherData || typeof state.teacherData !== 'object') state.teacherData = freshTeacherData();
+    const td = state.teacherData;
+    td.xp = Number.isFinite(td.xp) ? td.xp : 0; td.classes = Number.isFinite(td.classes) ? td.classes : 0;
+    if (!Array.isArray(td.students)) td.students = [];
+    return td;
+  }
+  function teacherDisplayName(acc = state.auth?.account) { return [cleanName(acc?.name), cleanName(acc?.surname)].filter(Boolean).join(' ') || 'Professor(a)'; }
+  function teacherTitleFor(xp) {
+    const tiers = [['Professor Iniciante', 0], ['Professor Motivador', 50], ['Professor Estrategista', 150], ['Professor Referência', 300], ['Professor Mestre', 600]];
+    let title = tiers[0][0]; for (const [name, min] of tiers) if (xp >= min) title = name; return title;
+  }
+  function teacherBadgesFor(td) {
+    const n = td.students.length;
+    return [
+      { id: 'first-plan', label: 'Primeira aula montada', ok: td.classes >= 1, hint: 'Monte um treino para um aluno.' },
+      { id: 'three-plans', label: '3 aulas montadas', ok: td.classes >= 3, hint: 'Monte 3 treinos.' },
+      { id: 'first-student', label: 'Primeiro aluno', ok: n >= 1, hint: 'Cadastre um aluno.' },
+      { id: 'three-students', label: 'Turma com 3 alunos', ok: n >= 3, hint: 'Cadastre 3 alunos.' },
+      { id: 'xp100', label: '100 XP de professor', ok: td.xp >= 100, hint: 'Acumule 100 XP como professor.' },
+      { id: 'xp300', label: 'Professor Mestre', ok: td.xp >= 300, hint: 'Alcance 300 XP de professor.' },
+    ];
+  }
+  function syncPublicTeacherProfile() {
+    if (!isTeacherAccount()) return null;
+    const acc = state.auth.account, td = ensureTeacherData();
+    if (!Array.isArray(state.teachers)) state.teachers = [];
+    const id = acc.login || acc.loginHash || acc.name || 'professor';
+    const profile = { id, name: teacherDisplayName(acc), photo: td.photo || null, title: teacherTitleFor(td.xp), xp: td.xp, classes: td.classes, studentsCount: td.students.length, badges: teacherBadgesFor(td).filter(b => b.ok).map(b => b.label), createdAt: acc.createdAt || new Date().toISOString() };
+    const idx = state.teachers.findIndex(t => t.id === id);
+    if (idx >= 0) state.teachers[idx] = { ...state.teachers[idx], ...profile }; else state.teachers.push(profile);
+    return profile;
+  }
+  function avatarHtml(name, photo, cls = 'avatar') {
+    if (photo) return `<img class="${cls}" src="${esc(photo)}" alt="${esc(name)}">`;
+    const initials = String(name || 'P').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'P';
+    return `<span class="${cls} avatar-initials" aria-hidden="true">${esc(initials)}</span>`;
+  }
+  function publicTeachersHtml() {
+    const list = Array.isArray(state.teachers) ? state.teachers : [];
+    if (!list.length) return '';
+    return `<div class="teachers-head"><h2>Professores</h2><small class="mini-muted">Toque em um professor para abrir o perfil</small></div><div class="teacher-cards">${list.map(t => `<button type="button" class="teacher-card" data-teacher-id="${esc(t.id)}">${avatarHtml(t.name, t.photo)}<span><b>${esc(t.name)}</b><small class="teacher-title">${esc(t.title || 'Professor')} · ${Number(t.xp) || 0} XP</small><small>${esc((t.badges || []).slice(0, 2).join(' · ') || 'Sem emblemas ainda')}</small></span></button>`).join('')}</div>`;
+  }
+  function renderPublicTeachers() {
+    const html = publicTeachersHtml();
+    for (const id of ['authTeachers', 'homeTeachers']) { const el = $('#' + id); if (!el) continue; el.innerHTML = html; el.hidden = !html; }
+  }
+  function openTeacherProfile(id) {
+    const t = (state.teachers || []).find(x => x.id === id); if (!t) return;
+    const box = $('#teacherProfileContent'); if (!box) return;
+    box.innerHTML = `<div class="teacher-public-head">${avatarHtml(t.name, t.photo, 'avatar avatar-lg')}<div><span class="chip subtle teacher-role-chip">PROFESSOR</span><h3>${esc(t.name)}</h3><p class="plan-meta">${esc(t.title || 'Professor')} · ${Number(t.xp) || 0} XP de professor · ${Number(t.classes) || 0} aula(s) montada(s) · ${Number(t.studentsCount) || 0} aluno(s)</p></div></div>
+      <div class="teacher-badges">${(t.badges || []).length ? (t.badges || []).map(b => `<span class="teacher-badge unlocked">✓ ${esc(b)}</span>`).join('') : '<p class="muted">Ainda sem emblemas. Monte aulas para ganhar XP e títulos.</p>'}</div>
+      <p class="muted">Professor cadastrado na plataforma KRATEUS FIT. Os treinos montados por ele aparecem para o aluno escolhido com o nome "${esc(t.name)}".</p>`;
+    $('#teacherProfileTitle').textContent = t.name || 'Perfil do professor';
+    $('#teacherProfileDialog').showModal();
+  }
+  function handleAddStudent(e) {
+    e.preventDefault();
+    const err = $('#teacherStudentError'); if (err) err.textContent = '';
+    const name = cleanName($('#studentName').value);
+    if (!validNamePart(name)) { if (err) err.textContent = 'Informe o nome do aluno (2 a 40 letras).'; $('#studentName').focus(); return; }
+    const td = ensureTeacherData();
+    const gender = $('#studentGender').value === 'female' ? 'female' : 'male';
+    const goalRaw = $('#studentGoal').value;
+    const goal = gender === 'female' && goalRaw === 'glutes' ? 'glutes' : (goalRaw === 'fat_loss' ? 'fat_loss' : 'muscle');
+    td.students.push({ id: 'st' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, login: cleanName($('#studentLogin').value), gender, goal, level: $('#studentLevel').value, equipment: $('#studentEquipment').value, limitations: [], createdAt: new Date().toISOString(), plan: null });
+    syncPublicTeacherProfile(); save(); renderTeacher(); showToast('Aluno adicionado.');
+  }
+  function buildStudentPlan(studentId, settings = {}) {
+    const td = ensureTeacherData(); const st = td.students.find(x => x.id === studentId); if (!st) return;
+    const cfg = normalizeSettings({ template: st.gender === 'female' ? 'female' : 'male', level: settings.level || st.level, equipment: settings.equipment || st.equipment, limitations: settings.limitations || [], lowerEmphasis: st.gender === 'female' && Boolean(settings.lowerEmphasis ?? st.goal === 'glutes') });
+    const cycle = engine.buildCycle({ ...cfg, cycleIndex: 0 });
+    st.level = cfg.level; st.equipment = cfg.equipment; st.limitations = cfg.limitations; st.lowerEmphasis = cfg.lowerEmphasis;
+    st.plan = { teacherId: state.auth.account.login || state.auth.account.name || 'professor', teacherName: teacherDisplayName(), teacherTitle: teacherTitleFor(td.xp), title: `Treino do professor ${teacherDisplayName()}`, settings: cfg, days: cycle.days, totalSets: Object.values(cycle.days).reduce((n, d) => n + (d?.totalSets || 0), 0), createdAt: new Date().toISOString() };
+    td.classes += 1; td.xp += 20;
+    syncPublicTeacherProfile(); save();
+  }
+  function openStudentBuilder(studentId) {
+    const td = ensureTeacherData(); const st = td.students.find(x => x.id === studentId); if (!st) return;
+    const box = $('#teacherStudentContent'); if (!box) return;
+    $('#teacherStudentTitle').textContent = `Montar treino · ${st.name}`;
+    const lims = st.limitations || [];
+    box.innerHTML = `<p class="muted">Aluno: <b>${esc(st.name)}</b> · ${st.gender === 'female' ? 'Feminino' : 'Masculino'} · ${esc(st.goal === 'glutes' ? 'Glúteos e pernas' : st.goal === 'fat_loss' ? 'Emagrecer com saúde' : 'Ganhar massa muscular')}</p>
+      <form id="teacherPlanForm" class="plan-form" novalidate>
+        <fieldset><legend>Nível</legend><select id="tpLevel" class="plan-select"><option value="beginner"${(st.level==='beginner'?' selected':'')}>Iniciante</option><option value="intermediate"${(st.level==='intermediate'?' selected':'')}>Intermediário</option><option value="advanced"${(st.level==='advanced'?' selected':'')}>Avançado</option></select></fieldset>
+        <fieldset><legend>Equipamentos</legend><select id="tpEquipment" class="plan-select"><option value="academy"${(st.equipment==='academy'?' selected':'')}>Academia completa</option><option value="home"${(st.equipment==='home'?' selected':'')}>Em casa</option></select></fieldset>
+        <fieldset><legend>Limitações (opcional)</legend><div class="checks">
+          <label><input type="checkbox" class="tp-limit" value="shoulder"${lims.includes('shoulder')?' checked':''}> <span>Ombro sensível</span></label>
+          <label><input type="checkbox" class="tp-limit" value="knee"${lims.includes('knee')?' checked':''}> <span>Joelho sensível</span></label>
+          <label><input type="checkbox" class="tp-limit" value="lowerBack"${lims.includes('lowerBack')?' checked':''}> <span>Coluna/lombar sensível</span></label>
+        </div></fieldset>
+        ${st.gender === 'female' ? `<label class="check-line"><input type="checkbox" id="tpEmphasis"${st.lowerEmphasis ? ' checked' : ''}> <span>Ênfase extra em glúteos e membros inferiores</span></label>` : ''}
+        <p class="plan-help">Ao salvar, o treino é gerado pelo motor de hipertrofia para este aluno e aparece com o título “Treino do professor ${esc(teacherDisplayName())}”. Cada treino montado vale +20 XP de professor.</p>
+        <div class="plan-actions"><button type="button" class="ghost" id="teacherPlanCancel">Cancelar</button><button type="submit" class="primary">Montar treino do professor</button></div>
+      </form>`;
+    $('#teacherPlanForm').addEventListener('submit', e => {
+      e.preventDefault();
+      buildStudentPlan(st.id, { level: $('#tpLevel').value, equipment: $('#tpEquipment').value, limitations: $$('.tp-limit').filter(c => c.checked).map(c => c.value), lowerEmphasis: Boolean($('#tpEmphasis')?.checked) });
+      $('#teacherStudentDialog').close(); renderTeacher(); showToast(`Treino montado para ${st.name}. +20 XP de professor.`, 3200);
+    });
+    $('#teacherPlanCancel').onclick = () => $('#teacherStudentDialog').close();
+    $('#teacherStudentDialog').showModal();
+  }
+  function openStudentPreview(studentId) {
+    const td = ensureTeacherData(); const st = td.students.find(x => x.id === studentId); if (!st || !st.plan) return;
+    const plan = st.plan, box = $('#teacherStudentContent'); if (!box) return;
+    $('#teacherStudentTitle').textContent = `Visão do aluno · ${st.name}`;
+    const weekdayNames = ['', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta'];
+    box.innerHTML = `<h3>Olá, ${esc(st.name)}!</h3><p class="muted">Na sua tela de plano aparece a opção de escolher o treino específico montado para você pelo seu professor:</p>
+      <label class="teacher-plan-option"><input type="radio" name="studentPlanChoice" value="teacher" checked><span><b>Treino do professor ${esc(plan.teacherName)}</b><small>${esc(plan.title)} · ${Object.values(plan.days).filter(Boolean).length} dias/semana · ${plan.totalSets} séries · montado só para ${esc(st.name)}</small></span></label>
+      <label class="teacher-plan-option"><input type="radio" name="studentPlanChoice" value="auto"><span><b>Treino automático do app</b><small>Plano padrão gerado pelas respostas do cadastro</small></span></label>
+      <div class="student-plan-days">${Object.entries(plan.days).filter(([, d]) => d).map(([wd, d]) => `<p><b>${weekdayNames[wd] || ('Dia ' + wd)}</b> · ${esc(d.title)}<small>${esc(d.exercises.map(e => e.name).join(' · '))}</small></p>`).join('')}</div>`;
+    $('#teacherStudentDialog').showModal();
+  }
+  function renderTeacher() {
+    const view = $('#teacherView'); if (!view) return;
+    if (!isTeacherAccount()) { ui.view = 'home'; renderHome(); return; }
+    ui.view = 'teacher';
+    const acc = state.auth.account, td = ensureTeacherData(), name = teacherDisplayName(acc), title = teacherTitleFor(td.xp), badges = teacherBadgesFor(td);
+    const students = td.students;
+    view.innerHTML = `<section class="card teacher-profile-card" aria-label="Perfil do professor">
+      <div class="teacher-profile-head">${avatarHtml(name, td.photo, 'avatar avatar-lg')}<div><span class="chip subtle teacher-role-chip">PROFESSOR</span><h1 id="teacherName">${esc(name)}</h1><p class="plan-meta" id="teacherStats">${esc(title)} · ${td.xp} XP de professor · ${td.classes} aula(s) montada(s) · ${students.length} aluno(s)</p></div><button type="button" class="ghost compact" id="teacherPhotoBtn">Alterar foto</button><input type="file" id="teacherPhotoInput" accept="image/*" hidden></div>
+      <div class="teacher-badges" id="teacherBadges">${badges.map(b => `<span class="teacher-badge${b.ok ? ' unlocked' : ''}">${b.ok ? '✓' : '○'} ${esc(b.label)}</span>`).join('')}</div>
+      <div class="teacher-tools"><button type="button" class="ghost compact" id="teacherOpenLib">Biblioteca</button><button type="button" class="ghost compact" id="teacherOpenAnatomy">Anatomia 3D</button><button type="button" class="ghost compact" id="teacherOpenIMC">IMC</button><button type="button" class="ghost compact" id="teacherOpenHome">Meu calendário</button></div>
+    </section>
+    <section class="card teacher-students-card" aria-label="Alunos do professor"><div class="between"><h2>Meus alunos</h2><span class="chip subtle">${students.length} aluno${students.length === 1 ? '' : 's'}</span></div>
+      <form id="teacherAddStudentForm" class="teacher-add-form" novalidate>
+        <div class="input-grid"><label for="studentName">Nome do aluno<input id="studentName" type="text" maxlength="40" placeholder="Ex.: Ana Costa"></label><label for="studentLogin">Login do aluno (opcional)<input id="studentLogin" type="text" maxlength="60" placeholder="Ex.: ana@email.com"></label></div>
+        <div class="input-grid"><label for="studentGender">Perfil<select id="studentGender"><option value="male">Masculino</option><option value="female">Feminino</option></select></label><label for="studentGoal">Objetivo<select id="studentGoal"><option value="muscle">Ganhar massa muscular</option><option value="fat_loss">Emagrecer com saúde</option><option value="glutes">Glúteos e pernas em destaque</option></select></label></div>
+        <div class="input-grid"><label for="studentLevel">Nível<select id="studentLevel"><option value="beginner">Iniciante</option><option value="intermediate" selected>Intermediário</option><option value="advanced">Avançado</option></select></label><label for="studentEquipment">Local<select id="studentEquipment"><option value="academy">Academia completa</option><option value="home">Em casa</option></select></label></div>
+        <p id="teacherStudentError" class="form-error" role="alert"></p>
+        <button type="submit" class="primary">Adicionar aluno</button>
+      </form>
+      <div id="teacherStudentsList">${students.length ? students.map(st => {
+        const plan = st.plan;
+        const planHtml = plan ? `<div class="student-plan"><b>Treino do professor ${esc(name)}</b><small>${esc(plan.title)} · ${Object.values(plan.days).filter(Boolean).length} dias · ${plan.totalSets} séries · específico para ${esc(st.name)}</small></div>` : '<small class="muted">Ainda sem treino montado.</small>';
+        const goalText = st.goal === 'glutes' ? 'Glúteos e pernas' : st.goal === 'fat_loss' ? 'Emagrecer com saúde' : 'Ganhar massa muscular';
+        return `<article class="student-card"><div><b>${esc(st.name)}</b><small>${st.gender === 'female' ? 'Feminino' : 'Masculino'} · ${esc(goalText)} · ${esc(EngineNS.LEVEL_LABEL[st.level] || 'Intermediário')} · ${st.equipment === 'home' ? 'Em casa' : 'Academia completa'}</small>${st.login ? `<small>Login: ${esc(st.login)}</small>` : ''}${planHtml}</div><div class="student-actions"><button type="button" class="ghost compact" data-action="build-student" data-id="${esc(st.id)}">${plan ? 'Reestruturar treino' : 'Montar treino'}</button>${plan ? `<button type="button" class="ghost compact" data-action="preview-student" data-id="${esc(st.id)}">Ver como aluno</button>` : ''}</div></article>`;
+      }).join('') : '<p class="muted">Nenhum aluno cadastrado ainda. Adicione um aluno para montar o treino dele.</p>'}</div>
+    </section>`;
+    $('#teacherPhotoBtn').onclick = () => $('#teacherPhotoInput').click();
+    $('#teacherPhotoInput').onchange = e => {
+      const file = e.target.files?.[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => { td.photo = String(reader.result || ''); syncPublicTeacherProfile(); save(); renderTeacher(); showToast('Foto do professor atualizada.'); };
+      reader.readAsDataURL(file);
+    };
+    $('#teacherAddStudentForm').onsubmit = handleAddStudent;
+    $('#teacherOpenLib').onclick = () => $('#openlib').click();
+    $('#teacherOpenAnatomy').onclick = () => openAnatomyGeneric();
+    $('#teacherOpenIMC').onclick = () => openIMC();
+    $('#teacherOpenHome').onclick = () => { ui.view = 'home'; renderHome(); };
+    syncPublicTeacherProfile(); renderPublicTeachers(); renderHeader(); syncVisible();
+    $('#dock')?.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.id === 'navTeacher'));
   }
 
   // ---------------- Ciclos e planos ----------------
@@ -365,7 +657,7 @@
   function activeSession() { return state.sessions.find(s => s.id === state.activeSessionId && s.status === 'in_progress') || null; }
   function sessionOnDate(date) {
     const list = state.sessions.filter(s => s.date === date && s.status !== 'abandoned');
-    return list.find(s => s.status === 'in_progress') || list.find(s => s.status === 'completed') || null;
+    return list.find(s => s.status === 'in_progress') || list.find(s => s.status === 'completed') || list.find(s => s.status === 'cancelled') || null;
   }
   function statusFor(date) {
     const active = activeSession();
@@ -373,6 +665,7 @@
     if (session && session.status === 'completed') return 'done';
     if (active && active.date === date) return 'running';
     if (session && session.status === 'in_progress') return 'running';
+    if (session && session.status === 'cancelled') return date <= today ? 'missed' : 'planned';
     if (state.legacyMarks && state.legacyMarks[date]) return 'done';
     const tpl = templateForDate(date);
     const wd = weekdayOf(date);
@@ -509,11 +802,11 @@
     if (!s) { box.hidden = true; box.innerHTML = ''; return; }
     const c = countSets(s), ex = s.exercises[ui.currentExIndex] || s.exercises[firstIncompleteExercise(s)];
     box.hidden = false;
-    box.innerHTML = `<div><b>Treino em andamento</b><span>${esc(fmtDateMedium(s.date))} · ${esc(s.title)} · ${c.done} de ${c.total} séries</span></div><button type="button" class="primary compact" data-action="continue-session">Continuar treino</button>`;
+    box.innerHTML = `<div><b>Treino em andamento</b><span>${esc(fmtDateMedium(s.date))} · ${esc(s.title)} · ${c.done} de ${c.total} séries</span></div><span class="active-banner-actions"><button type="button" class="ghost compact" data-action="cancel-session">Cancelar treino</button><button type="button" class="primary compact" data-action="continue-session">Continuar treino</button></span>`;
   }
   function exercisePreviewHtml(day) {
     if (!day) return '';
-    return `<ol class="session-preview">${day.exercises.map(ex => `<li><span><b>${esc(ex.name)}</b><small>${esc(ex.group)}${ex.emphasis ? ' · ênfase em glúteos' : ''} · ${ex.sets}×${ex.repsMin}–${ex.repsMax}</small></span></li>`).join('')}</ol>`;
+    return `<ol class="session-preview">${day.exercises.map(ex => `<li data-ex-id="${esc(ex.id || ex.exerciseId || '')}" tabindex="0"><span><b>${esc(ex.name)}</b><small>${esc(ex.group)}${ex.emphasis ? ' · ênfase em glúteos' : ''} · ${ex.sets}×${ex.repsMin}–${ex.repsMax}</small></span></li>`).join('')}</ol>`;
   }
   function restSuggestionsHtml(date) {
     const tpl = templateForDate(date); const days = EngineNS.TEMPLATES[tpl]?.days || {};
@@ -549,6 +842,8 @@
           note = `${countSets(active).done} de ${countSets(active).total} séries registradas. Use “Continuar treino” no aviso acima para retomar de onde parou.`;
         } else if (active) {
           note = 'Há um treino em andamento. Continue-o pelo aviso acima antes de iniciar outro.';
+        } else if (session && session.status === 'cancelled') {
+          note = 'Treino cancelado e não concluído — registrado como falta nesta data.';
         } else if (['open', 'planned'].includes(st)) {
           action = `<button type="button" class="primary" data-action="start-session" data-date="${date}">Iniciar treino</button>` + (info.optionalRest ? `<button type="button" class="ghost" data-action="clear-rest-choice" data-date="${date}">Voltar a descansar</button>` : '');
           if (info.optionalRest) note = 'Treino opcional escolhido para este dia de descanso. Toque em Iniciar treino para começar; o registro fica salvo na data selecionada.';
@@ -574,8 +869,36 @@
       ${note ? `<p class="day-note">${esc(note)}</p>` : ''}
       ${action ? `<div class="day-actions">${action}</div>` : ''}`;
   }
+  let exerciseHoverTimer = null, exerciseHoverCurrent = null;
+  function hideExercisePreview() {
+    clearTimeout(exerciseHoverTimer); exerciseHoverTimer = null; exerciseHoverCurrent = null;
+    const p = $('#exerciseHoverPreview'); if (p) p.hidden = true;
+    const img = $('#exerciseHoverImg'); if (img) img.removeAttribute('src');
+  }
+  function showExercisePreview(li) {
+    const id = li.dataset.exId; if (!id) return;
+    const attrs = engine.getAttrs(id), gif = gifFor(id, state.anatomyModel);
+    const p = $('#exerciseHoverPreview'), img = $('#exerciseHoverImg'), label = $('#exerciseHoverName');
+    if (!attrs || !gif || !p || !img || !label) return;
+    img.src = gif; img.alt = attrs.name; label.textContent = attrs.name;
+    p.hidden = false;
+    const r = li.getBoundingClientRect(), pw = 202, ph = p.offsetHeight || 230;
+    let left = r.right + 10; if (left + pw > window.innerWidth - 8) left = Math.max(8, r.left - pw - 10);
+    const top = Math.max(8, Math.min(window.innerHeight - ph - 8, r.top));
+    p.style.left = left + 'px'; p.style.top = top + 'px';
+  }
+  function scheduleExercisePreview(li) {
+    const id = li?.dataset.exId; if (!id) { hideExercisePreview(); return; }
+    if (exerciseHoverCurrent === id && !$('#exerciseHoverPreview')?.hidden) return;
+    clearTimeout(exerciseHoverTimer); exerciseHoverCurrent = null;
+    exerciseHoverTimer = setTimeout(() => {
+      if (!li.isConnected) return;
+      exerciseHoverCurrent = id; showExercisePreview(li);
+    }, 1000);
+  }
   function renderDayDetails(date) {
     const box = $('#dayDetails'); if (!box) return;
+    hideExercisePreview();
     box.innerHTML = dayDetailsHtml(date || ui.selectedDate);
   }
   function renderNextWorkouts() {
@@ -629,6 +952,7 @@
     renderActiveBanner();
     renderNextWorkouts();
     renderPlanBar();
+    renderPublicTeachers();
     renderHeader();
     syncVisible();
   }
@@ -639,10 +963,12 @@
     if (authView) authView.hidden = !showAuth;
     if (onboardingView) onboardingView.hidden = !showOnboarding;
     if (main) main.hidden = !ready;
-    const home = $('#homeView'), exec = $('#executionView');
+    const home = $('#homeView'), exec = $('#executionView'), teacher = $('#teacherView');
     if (!home || !exec) return;
     home.hidden = !ready || ui.view !== 'home'; exec.hidden = !ready || ui.view !== 'execution';
-    const dock = $('#dock'); if (dock) dock.hidden = !ready || ui.view !== 'home';
+    if (teacher) teacher.hidden = !ready || ui.view !== 'teacher';
+    const dock = $('#dock'); if (dock) dock.hidden = !ready || !['home', 'teacher'].includes(ui.view);
+    const navTeacher = $('#navTeacher'); if (navTeacher) navTeacher.hidden = !isTeacherAccount();
     document.body.classList.toggle('executing', ready && ui.view === 'execution');
   }
   function shiftMonth(delta) {
@@ -658,7 +984,41 @@
   }
 
   // ---------------- Header e gamificação ----------------
-  function totalCompletedSessions() { return state.sessions.filter(s => s.status === 'completed').length; }
+  const TRAIL_TOTAL = 20;
+  const TRAIL_WEEKS = [
+    { id: 'w1', label: 'Semana 1', title: 'Primeiro passo', subtitle: 'Comece e crie o hábito.', goal: 5, reward: 50, nodes: [
+      { id: 'w1n1', kind: 'workout', workouts: 1, title: '1º treino' },
+      { id: 'w1n2', kind: 'workout', workouts: 3, title: '3 treinos' },
+      { id: 'w1c', kind: 'chest', workouts: 5, title: 'Baú da Semana 1' },
+    ] },
+    { id: 'w2', label: 'Semana 2', title: 'Pegando o ritmo', subtitle: 'A consistência começa a aparecer.', goal: 10, reward: 75, nodes: [
+      { id: 'w2n1', kind: 'workout', workouts: 6, title: '6 treinos' },
+      { id: 'w2n2', kind: 'workout', workouts: 8, title: '8 treinos' },
+      { id: 'w2c', kind: 'chest', workouts: 10, title: 'Baú da Semana 2' },
+    ] },
+    { id: 'w3', label: 'Semana 3', title: 'Constância', subtitle: 'Treinar já faz parte da rotina.', goal: 15, reward: 100, nodes: [
+      { id: 'w3n1', kind: 'workout', workouts: 11, title: '11 treinos' },
+      { id: 'w3n2', kind: 'workout', workouts: 13, title: '13 treinos' },
+      { id: 'w3c', kind: 'chest', workouts: 15, title: 'Baú da Semana 3' },
+    ] },
+    { id: 'w4', label: 'Semana 4', title: 'Virada de ciclo', subtitle: 'Feche o primeiro mês com força.', goal: 20, reward: 150, nodes: [
+      { id: 'w4n1', kind: 'workout', workouts: 16, title: '16 treinos' },
+      { id: 'w4n2', kind: 'workout', workouts: 18, title: '18 treinos' },
+      { id: 'w4c', kind: 'chest', workouts: 20, title: 'Baú da Semana 4' },
+    ] },
+  ];
+  function completedWorkoutCount() {
+    const completed = state.sessions.filter(s => s.status === 'completed');
+    const sessionDates = new Set(completed.map(s => s.date));
+    const legacyDates = new Set(Object.keys(state.legacyMarks || {}).filter(d => state.legacyMarks[d]));
+    for (const entry of state.legacyLog || []) {
+      const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(entry?.d || ''));
+      if (m) legacyDates.add(`${m[3]}-${m[2]}-${m[1]}`);
+    }
+    let count = completed.length;
+    for (const d of legacyDates) if (!sessionDates.has(d)) count++;
+    return count;
+  }
   function computeStreak() {
     if (!state.programStart) return 0;
     let count = 0; const todayS = todayStr();
@@ -674,26 +1034,105 @@
     }
     return count;
   }
+  function trailState() {
+    const total = completedWorkoutCount();
+    const progress = Math.min(total, TRAIL_TOTAL);
+    let firstPending = null;
+    const weeks = TRAIL_WEEKS.map(raw => {
+      const claimed = Boolean(state.chests && state.chests[raw.id]);
+      const nodes = raw.nodes.map(node => {
+        const reached = progress >= node.workouts;
+        let status;
+        if (node.kind === 'chest') status = reached ? (claimed ? 'claimed' : 'claimable') : 'pending';
+        else status = reached ? 'done' : 'pending';
+        if (status === 'pending') { if (!firstPending) { firstPending = node.id; status = 'current'; } else status = 'locked'; }
+        return { ...node, status };
+      });
+      return { ...raw, nodes, complete: progress >= raw.goal, weekProgress: Math.max(0, Math.min(progress, raw.goal) - (raw.goal - 5)) };
+    });
+    const nextWeek = weeks.find(w => !w.complete) || null;
+    const currentWeek = nextWeek || weeks[weeks.length - 1];
+    const claimable = [];
+    for (const w of weeks) for (const n of w.nodes) if (n.status === 'claimable') claimable.push({ week: w, node: n });
+    let nextText;
+    if (claimable.length) { const c = claimable[0]; nextText = `Baú da ${c.week.label} liberado: resgate +${c.week.reward} XP!`; }
+    else if (nextWeek) { const rem = nextWeek.goal - progress; nextText = `Faltam ${rem} treino${rem === 1 ? '' : 's'} para o Baú da ${nextWeek.label}`; }
+    else nextText = 'Estrada completa! Continue somando XP e mantendo a ofensiva.';
+    return { total, progress, weeks, nextWeek, currentWeek, claimable, nextText };
+  }
+  function trailNodeHtml(node, week, trail) {
+    const isChest = node.kind === 'chest';
+    const dot = isChest ? '🎁' : node.status === 'done' ? '✓' : node.status === 'current' ? '★' : '🔒';
+    const left = node.workouts - trail.progress;
+    const leftText = `${left} treino${left === 1 ? '' : 's'}`;
+    let sub;
+    if (isChest) {
+      if (node.status === 'claimed') sub = `<small class="trail-claimed">Resgatado · +${week.reward} XP</small>`;
+      else if (node.status === 'claimable') sub = `<small class="trail-reward">+${week.reward} XP liberado</small><button type="button" class="primary trail-claim" data-claim-chest="${week.id}">Resgatar +${week.reward} XP</button>`;
+      else if (node.status === 'current') sub = `<small>Faltam ${leftText} · +${week.reward} XP</small>`;
+      else sub = `<small>+${week.reward} XP ao concluir</small>`;
+    } else if (node.status === 'done') sub = '<small>Concluído</small>';
+    else if (node.status === 'current') sub = `<small>Faltam ${leftText}</small>`;
+    else sub = '<small>Bloqueado</small>';
+    return `<li class="trail-node is-${node.status}${isChest ? ' is-chest' : ''}" data-node="${node.id}"${node.status === 'current' ? ' aria-current="step"' : ''}><span class="trail-dot" aria-hidden="true">${dot}</span><div class="trail-card"><b>${esc(node.title)}</b>${sub}</div></li>`;
+  }
+  function trailWeekHtml(week, trail) {
+    const classes = `trail-week${week.complete ? ' is-done' : ''}${week === trail.nextWeek ? ' is-current' : ''}`;
+    const nodes = week.nodes.map(n => trailNodeHtml(n, week, trail)).join('');
+    return `<section class="${classes}" data-week="${week.id}" aria-label="${esc(week.label)} — ${esc(week.title)}"><div class="trail-week-head"><span class="trail-week-tag">${esc(week.label)}</span><div><b>${esc(week.title)}</b><small>${esc(week.subtitle)}</small></div><span class="trail-week-count" aria-label="${week.weekProgress} de 5 treinos nesta semana">${week.weekProgress}/5</span></div><ol class="trail-path">${nodes}</ol></section>`;
+  }
+  function trailHtml(trail) {
+    const weeks = trail.weeks.map(w => trailWeekHtml(w, trail)).join('');
+    return `<section class="trail" id="trail" aria-label="Estrada de Conquistas">
+      <div class="trail-head"><div><em>ESTRADA DE CONQUISTAS</em><h4 id="trailTitle">${esc(trail.currentWeek.label)} de ${TRAIL_WEEKS.length} · ${esc(trail.currentWeek.title)}</h4></div><span class="chip subtle" id="trailProgressChip">${trail.progress} de ${TRAIL_TOTAL} treinos</span></div>
+      <p class="trail-next" id="trailNext">${esc(trail.nextText)}</p>
+      <progress class="trail-bar" id="trailProgress" max="${TRAIL_TOTAL}" value="${trail.progress}" aria-label="Progresso na Estrada de Conquistas"></progress>
+      <div class="trail-weeks">${weeks}</div>
+      <p class="trail-legend">A estrada avança a cada treino concluído. Os dias de descanso não quebram a ofensiva.</p>
+    </section>`;
+  }
+  function claimChest(weekId) {
+    const trail = trailState(); const week = trail.weeks.find(w => w.id === weekId); if (!week) return;
+    const chest = week.nodes.find(n => n.kind === 'chest'); if (!chest || chest.status !== 'claimable') return;
+    state.chests = state.chests && typeof state.chests === 'object' ? state.chests : {};
+    if (state.chests[week.id]) return;
+    state.chests[week.id] = new Date().toISOString();
+    state.xp = (state.xp || 0) + week.reward;
+    save();
+    showToast(`🎁 Baú da ${week.label} resgatado: +${week.reward} XP!`, 3200);
+    renderHeader();
+    renderProgress();
+    if (API_AVAILABLE && state.online?.token) { (async () => { const r = await syncOnlineProfile(); if (r.ok) await refreshRanking(); })(); }
+  }
   function renderHeader() {
-    const xp = $('#xpText'); if (xp) xp.textContent = `${state.xp} XP`;
-    const chip = $('#xpChip'); if (chip) chip.setAttribute('aria-label', `Progresso e gamificação: ${state.xp} XP`);
+    const xp = $('#xpText');
+    const isTeacher = isTeacherAccount(), td = isTeacher ? ensureTeacherData() : null;
+    if (xp) xp.textContent = isTeacher ? `PROFESSOR · ${td.xp} XP` : `${state.xp} XP`;
+    const chip = $('#xpChip');
+    const streak = state.programStart ? computeStreak() : 0;
+    const streakEl = $('#streakText');
+    if (streakEl) { streakEl.hidden = isTeacher || streak <= 0; streakEl.textContent = streak > 0 ? `🔥 ${streak}` : ''; }
+    if (chip) {
+      chip.classList.toggle('has-streak', !isTeacher && streak > 0);
+      chip.setAttribute('aria-label', isTeacher ? `Professor: ${td.xp} XP de professor · ${td.classes} aula(s) montada(s)` : `Progresso e gamificação: ${state.xp} XP${streak > 0 ? ` · ofensiva de ${streak} treino${streak === 1 ? '' : 's'} seguido${streak === 1 ? '' : 's'}` : ''}`);
+    }
   }
   function renderProgress() {
     const box = $('#progressContent'); if (!box) return;
+    if (isTeacherAccount()) {
+      const acc = state.auth.account, td = ensureTeacherData(), name = teacherDisplayName(acc), title = teacherTitleFor(td.xp), badges = teacherBadgesFor(td);
+      box.innerHTML = `<div class="teacher-rank-banner"><span class="chip st-chip-done">PROFESSOR</span><h3>${esc(name)} · ${esc(title)}</h3><p class="plan-meta">${td.xp} XP de professor · ${td.classes} aula(s) montada(s) · ${td.students.length} aluno(s) · ${esc(acc.login || acc.loginMasked || '')}</p></div>
+        <h4>Emblemas do professor</h4><div class="teacher-badges">${badges.map(b => `<span class="teacher-badge${b.ok ? ' unlocked' : ''}">${b.ok ? '✓' : '○'} ${esc(b.label)}</span>`).join('')}</div>
+        <p class="muted">No ranking do sistema este perfil aparece com o título <b>Professor</b>. Cada treino montado para um aluno vale +20 XP de professor; os títulos evoluem com o XP acumulado.</p>`;
+      return;
+    }
     const level = Math.floor(state.xp / 100) + 1, into = state.xp % 100;
-    const done = totalCompletedSessions(); const streak = computeStreak();
-    let doneSets = 0; for (const s of state.sessions) for (const ex of s.exercises) doneSets += ex.setRecords.filter(r => r.done).length;
-    const legacySets = state.legacyLog.length;
+    const streak = computeStreak();
+    const trail = trailState();
+    const streakLine = streak > 0
+      ? `🔥 Ofensiva: ${streak} treino${streak === 1 ? '' : 's'} seguido${streak === 1 ? '' : 's'} · dias de descanso não quebram`
+      : '🔥 Ofensiva: 0 · conclua um treino para começar';
     const mascot = MASCOTS?.[state.anatomyModel] || MASCOTS?.male || '';
-    const cycleReached = state.programStart ? diffDays(state.programStart, todayStr()) >= 30 : false;
-    const badges = [
-      { id: 'first', label: 'Primeiro treino', ok: done > 0 || legacySets > 0, hint: 'Conclua seu primeiro treino.' },
-      { id: 'three', label: '3 treinos concluídos', ok: done >= 3, hint: 'Construa constância.' },
-      { id: 'ten', label: '10 treinos concluídos', ok: done >= 10, hint: 'Um ciclo de dedicação.' },
-      { id: 'cycle', label: 'Ciclo de 30 dias', ok: cycleReached || state.cycles.length > 1, hint: 'Atingiu a renovação mensal.' },
-      { id: 'streak', label: 'Sequência de 7', ok: streak >= 7, hint: 'Respeitando os dias de descanso.' },
-      { id: 'volume', label: '100 séries registradas', ok: doneSets + legacySets >= 100, hint: 'Volume construído com registro.' },
-    ];
     const completed = state.sessions.filter(s => s.status === 'completed').sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
     const loads = Object.entries(state.lastLoads).filter(([, v]) => Number.isFinite(v)).map(([id, v]) => ({ name: engine.getAttrs(id)?.name || id, kg: v })).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
     const historyHtml = completed.length ? completed.slice(0, 8).map(s => {
@@ -702,14 +1141,14 @@
     }).join('') : '<li class="muted">Nenhum treino concluído neste dispositivo ainda.</li>';
     const legacyHtml = state.legacyLog.length ? `<p class="muted">Registros anteriores preservados: ${state.legacyLog.length} série(s) de cargas/repetições das versões v15–v20.</p>` : '';
     const loadsHtml = loads.length ? `<div class="chip-row">${loads.slice(0, 12).map(x => `<span class="chip subtle">${esc(x.name)} · ${fmtKg(x.kg)} kg</span>`).join('')}</div>` : '<p class="muted">Ainda sem cargas registradas. A carga é opcional em exercícios com peso corporal.</p>';
-    box.innerHTML = `<div class="gamify-head"><img id="progressMascot" class="gamify-mascot" src="${mascot}" alt="Mascote KRATEUS FIT ${state.anatomyModel === 'female' ? 'feminino' : 'masculino'}"><div><h3>Nível ${level} · ${state.xp} XP</h3><progress max="100" value="${into}" aria-label="Progresso para o próximo nível"></progress><small>${100 - into} XP para o nível ${level + 1} · Sequência: ${streak} treino${streak === 1 ? '' : 's'} consecutivo${streak === 1 ? '' : 's'} (descanso incluso)</small></div></div>
+    box.innerHTML = `<div class="gamify-head"><img id="progressMascot" class="gamify-mascot" src="${mascot}" alt="Mascote KRATEUS FIT ${state.anatomyModel === 'female' ? 'feminino' : 'masculino'}"><div><h3>Nível ${level} · ${state.xp} XP</h3><progress max="100" value="${into}" aria-label="Progresso para o próximo nível"></progress><small>${100 - into} XP para o nível ${level + 1}</small><small class="streak-line">${streakLine}</small></div></div>
       <p class="muted">Mascotes aparecem somente nesta área de gamificação. O modelo anatômico acompanha o perfil do seu cadastro e não muda sua ficha de treino.</p>
-      <div class="badge-grid">${badges.map(b => `<div class="achievement ${b.ok ? 'unlocked' : 'locked'}"><b>${b.ok ? '✓' : '○'} ${esc(b.label)}</b><small>${esc(b.hint)}</small></div>`).join('')}</div>
+      ${trailHtml(trail)}
       <h4>Histórico de treinos</h4><ul class="history-list">${historyHtml}</ul>${legacyHtml}
       <h4>Últimas cargas registradas</h4>${loadsHtml}
       <section class="history-clear" aria-label="Apagar histórico">
         <h4>Apagar histórico</h4>
-        <p class="muted">Remove treinos, cargas, repetições e XP deste dispositivo. Conta, IMC e ajustes do plano continuam.</p>
+        <p class="muted">Remove treinos, cargas, repetições, XP e baús resgatados deste dispositivo. Conta, IMC e ajustes do plano continuam.</p>
         <button type="button" id="clearHistoryBtn" class="ghost compact">Apagar histórico</button>
         <div id="clearHistoryConfirm" hidden>
           <p><b>Tem certeza?</b> Essa ação não pode ser desfeita.</p>
@@ -718,9 +1157,91 @@
       </section>`;
   }
   function openProgress() { renderProgress(); $('#progressDialog').showModal(); }
+  function fmtNum(v) { return Number(v || 0).toLocaleString('pt-BR'); }
+  function renderProfile() {
+    const box = $('#profileContent'); if (!box) return;
+    const who = profileIdentity();
+    const acc = state.auth?.account || {};
+    const equipped = TitlesNS.titleById(TitlesNS.normalizeEquipped(state.equippedTitle, state.xp));
+    const unlocked = TitlesNS.unlockedTitles(state.xp);
+    const next = TitlesNS.nextTitle(state.xp);
+    const streak = computeStreak();
+    const initials = who.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase() || 'K';
+    const online = { ...freshOnline(), ...(state.online || {}) };
+    const onlineActive = Boolean(online.token);
+    const accountHint = acc.loginType === 'cpf' ? `CPF protegido (${loginLabel(acc)})` : (acc.login ? `Conta: ${acc.login}` : 'Conta local');
+    let onlineHtml;
+    if (!API_AVAILABLE) {
+      onlineHtml = `<p class="rank-offline" id="rankOfflineNote">Ranking online indisponível neste modo offline. Para entrar no ranking, abra o app pelo servidor local (<code>node scripts/rank-server.mjs</code>) e acesse <code>http://127.0.0.1:8770/</code>. Seus títulos, XP e ofensiva continuam salvos neste dispositivo.</p>`;
+    } else if (onlineActive) {
+      onlineHtml = `<div class="rank-me"><span class="chip st-chip-planned" id="rankPosition">#${Number.isFinite(online.rank) ? online.rank : '—'} no ranking</span><span class="chip subtle" id="rankScoreChip">${fmtNum(online.score || 0)} pts</span></div>
+        <p class="plan-help">Seu CPF não aparece no ranking; só nome, sobrenome e título equipado. A cada dia sem treino, o ranking desconta pontos.</p>
+        ${online.lastError ? `<p class="form-error" role="alert">${esc(online.lastError)}</p>` : ''}
+        <div class="rank-actions"><button type="button" id="refreshRankBtn" class="ghost compact">Atualizar ranking</button></div>`;
+    } else {
+      const rawCpf = acc.loginType === 'cpf' && acc.login && /^\d{11}$/.test(acc.login) ? acc.login : '';
+      onlineHtml = `<p class="plan-help">Você ainda não está no ranking online. Ative com CPF, nome e sobrenome: o CPF é validado e guardado apenas como hash, sem aparecer no ranking.</p>
+        <div class="rank-activate" id="rankActivateForm">
+          <label>Nome<input id="rankName" type="text" maxlength="40" value="${esc(cleanName(acc.name))}" placeholder="Seu nome"></label>
+          <label>Sobrenome<input id="rankSurname" type="text" maxlength="40" value="${esc(cleanName(acc.surname))}" placeholder="Seu sobrenome"></label>
+          <label class="full">CPF<input id="rankCpf" type="text" inputmode="numeric" value="${esc(rawCpf ? formatCpf(rawCpf) : '')}" placeholder="000.000.000-00"></label>
+          <label class="full">Senha da conta<input id="rankPass" type="password" autocomplete="current-password" placeholder="Sua senha"></label>
+        </div>
+        <p id="rankActivateMsg" class="form-error" role="alert"></p>
+        <div class="rank-actions"><button type="button" id="activateRankBtn" class="primary compact">Ativar ranking</button><button type="button" id="refreshRankBtn" class="ghost compact">Ver ranking</button></div>`;
+    }
+    const rows = Array.isArray(state.ranking) ? state.ranking : [];
+    const rankingHtml = rows.length
+      ? `<ol class="rank-list" id="rankList">${rows.slice(0, 25).map(row => `<li class="${row.me ? 'is-me' : ''}"><span class="rank-pos">${Number(row.rank) || 0}</span><span class="rank-who"><b>${esc(row.name || '')} ${esc(row.surname || '')}</b>${row.titleLabel ? `<small class="title-chip tier-${esc(row.titleTier || 'bronze')}">${esc(row.titleLabel)}</small>` : '<small class="muted">Sem título equipado</small>'}</span><b class="rank-score">${fmtNum(row.score)} pts</b></li>`).join('')}</ol>`
+      : `<p class="muted" id="rankListEmpty">${esc(online.rankingError || (API_AVAILABLE ? 'Atualize o ranking para ver a classificação.' : 'Ranking online não carregado no modo offline.'))}</p>`;
+    const rankingNote = online.rankingError && rows.length ? `<p class="form-error" role="status">${esc(online.rankingError)}</p>` : '';
+    const nextHtml = next
+      ? `<p class="profile-next" id="profileNextTitle">Próximo título: <b>${esc(next.name)}</b> <span class="title-chip tier-${next.tier}">${esc(TitlesNS.TIERS[next.tier].label)}</span> · faltam <b>${fmtNum(next.xpMin - state.xp)} XP</b></p>`
+      : '<p class="profile-next" id="profileNextTitle">Todos os 100 títulos desbloqueados. Lenda absoluta!</p>';
+    const titlesHtml = TitlesNS.TITLES.map(t => {
+      const isUnlocked = state.xp >= t.xpMin; const isEquipped = Boolean(equipped && equipped.id === t.id);
+      const action = isEquipped ? '<button type="button" class="ghost compact title-action" disabled>Em uso</button>' : isUnlocked ? `<button type="button" class="ghost compact title-action" data-equip-title="${t.id}">Equipar</button>` : '';
+      return `<li class="title-card tier-${t.tier} ${isUnlocked ? 'unlocked' : 'locked'}${isEquipped ? ' equipped' : ''}" data-title="${t.id}"><span class="title-tier">${esc(TitlesNS.TIERS[t.tier].label)}</span><b>${esc(t.name)}</b><small>${isUnlocked ? (isEquipped ? 'Em uso no perfil e no ranking' : 'Desbloqueado') : `Faltam ${fmtNum(t.xpMin - state.xp)} XP`}</small>${action}</li>`;
+    }).join('');
+    box.innerHTML = `<div class="profile-hero"><span class="profile-avatar" aria-hidden="true">${esc(initials)}</span><div><h3 id="profileName">${esc(who.full)}</h3><p class="profile-title">${equipped ? `<span class="title-chip tier-${equipped.tier}" id="equippedTitleChip">${esc(equipped.name)}</span>` : '<span class="muted" id="equippedTitleNone">Sem título equipado</span>'}</p><small>${esc(accountHint)}</small></div></div>
+      <div class="profile-stats"><div><b>${fmtNum(state.xp)}</b><small>XP total</small></div><div><b>${streak}</b><small>ofensiva</small></div><div><b>${unlocked.length}/100</b><small>títulos</small></div><div><b>${onlineActive && Number.isFinite(online.rank) ? '#' + online.rank : '—'}</b><small>ranking online</small></div></div>
+      <section class="profile-section" aria-label="Ranking da academia"><h4>Ranking da academia</h4>${onlineHtml}${rankingNote}${rankingHtml}</section>
+      <section class="profile-section" aria-label="Títulos do perfil"><h4>Títulos do perfil <span class="chip subtle" id="titleCount">${unlocked.length} de 100</span></h4>${nextHtml}<div class="title-progress"><progress max="${TitlesNS.TITLES.length}" value="${unlocked.length}" aria-label="Títulos desbloqueados"></progress><small class="muted">${unlocked.length}/100 desbloqueados</small></div><p class="plan-help">Os títulos desbloqueiam pelo XP acumulado e não gastam seu XP. Toque em “Equipar” para exibir no perfil e no ranking.</p><ul class="title-list" id="titleList">${titlesHtml}</ul></section>`;
+  }
+  function openProfile() {
+    renderProfile(); const dlg = $('#profileDialog'); if (dlg && !dlg.open) dlg.showModal();
+    if (API_AVAILABLE) {
+      (async () => { if (state.online?.token) await syncOnlineProfile(); await refreshRanking(); })();
+    }
+  }
+  function equipTitle(titleId) {
+    const t = TitlesNS.titleById(titleId); if (!t || state.xp < t.xpMin) return;
+    state.equippedTitle = t.id; save(); renderProfile();
+    showToast(`Título equipado: ${t.name}`, 2800);
+    if (API_AVAILABLE && state.online?.token) { (async () => { const r = await syncOnlineProfile(); if (r.ok) await refreshRanking(); })(); }
+  }
+  async function activateFromProfile() {
+    const msg = $('#rankActivateMsg'); if (msg) msg.textContent = '';
+    const name = cleanName($('#rankName')?.value), surname = cleanName($('#rankSurname')?.value);
+    const pass = $('#rankPass')?.value || '';
+    if (!validNamePart(name)) { if (msg) msg.textContent = 'Informe seu nome (de 2 a 40 letras).'; return; }
+    if (!validNamePart(surname)) { if (msg) msg.textContent = 'Informe seu sobrenome (de 2 a 40 letras).'; return; }
+    const id = normalizeLogin($('#rankCpf')?.value);
+    if (id.error || id.type !== 'cpf') { if (msg) msg.textContent = id.error && /CPF/.test(id.error) ? id.error : 'Informe um CPF válido com 11 dígitos.'; return; }
+    if (pass.length < AUTH_MIN_PASSWORD) { if (msg) msg.textContent = `Informe sua senha (mínimo ${AUTH_MIN_PASSWORD} caracteres).`; return; }
+    const btn = $('#activateRankBtn'); if (btn) btn.disabled = true;
+    const res = await activateRankingAccount(id.login, pass, name, surname);
+    if (btn) btn.disabled = false;
+    if (!res.ok) { if (msg) msg.textContent = res.error || 'Não foi possível ativar o ranking.'; return; }
+    if (state.auth?.account) { state.auth.account.name = name; state.auth.account.surname = surname; }
+    save();
+    const sync = await syncOnlineProfile(); await refreshRanking();
+    if ($('#profileDialog')?.open) renderProfile();
+    showToast(sync.ok ? 'Perfil ativado no ranking.' : 'Ranking ativado, mas a sincronização falhou. Toque em Atualizar ranking.', 3600);
+  }
   function clearTrainingHistory() {
     state.sessions = []; state.cycles = []; state.programStart = null; state.nextCycleSettings = null; state.activeSessionId = null;
-    state.xp = 0; state.lastLoads = {}; state.lastReps = {}; state.clearedHistory = {}; state.legacyLog = []; state.legacyMarks = {}; state.restChoices = {};
+    state.xp = 0; state.lastLoads = {}; state.lastReps = {}; state.clearedHistory = {}; state.chests = {}; state.equippedTitle = null; state.legacyLog = []; state.legacyMarks = {}; state.restChoices = {};
     save();
     ui.view = 'home'; ui.completedSessionId = null; ui.editingSet = null; ui.currentExIndex = 0; ui.selectedDate = todayStr(); ui.month = monthKeyOf(todayStr());
     $('#progressDialog').close();
@@ -807,6 +1328,15 @@
     const s = activeSession(); if (!s) { state.activeSessionId = null; ui.view = 'home'; render(); return; }
     ui.view = 'execution'; ui.completedSessionId = null; ui.currentExIndex = firstIncompleteExercise(s); ui.editingSet = null; ui.busy = false;
     render();
+  }
+  function cancelActiveSession() {
+    const s = activeSession(); if (!s) return;
+    s.status = 'cancelled'; s.cancelledAt = new Date().toISOString(); s.currentExerciseIndex = ui.currentExIndex;
+    state.activeSessionId = null; stopRestTimer();
+    const rest = $('#restDialog'); if (rest?.open) rest.close();
+    ui.view = 'home'; ui.completedSessionId = null; ui.editingSet = null; ui.currentExIndex = 0;
+    save(); render();
+    showToast('Treino cancelado e marcado como falta/incompleto.');
   }
   function chooseRestWorkout(date, weekday) {
     const d = date || todayStr();
@@ -1022,7 +1552,9 @@
       content.hidden = true; doneBox.hidden = false;
       const stats = sessionVolume(session), c = countSets(session);
       const xpEarned = (session.xpAwardedSets || 0) * 10 + (session.xpBonusAwarded ? 20 : 0);
-      doneBox.innerHTML = `<em>TREINO CONCLUÍDO</em><h2>${esc(session.title)}</h2><p>${esc(fmtDateLong(session.date))} · ${esc(session.groups.join(' · '))}</p><div class="done-stats"><div><b>${c.done}</b><small>séries registradas</small></div><div><b>${session.exercises.length}</b><small>exercícios</small></div><div><b>${stats.kg > 0 ? fmtKg(Math.round(stats.kg)) + ' kg' : '—'}</b><small>volume em cargas</small></div><div><b>+${xpEarned} XP</b><small>nesta sessão</small></div></div><p class="muted">O calendário foi atualizado automaticamente. Seu histórico de cargas e repetições está preservado.</p><div class="done-actions"><button type="button" class="primary" id="doneBack">Voltar ao calendário</button><button type="button" class="ghost" id="doneProgress">Ver progresso</button></div>`;
+      const unlockedChest = trailState().claimable[0];
+      const trailHook = unlockedChest ? `<p class="done-trail-hook">🎁 Baú da ${esc(unlockedChest.week.label)} liberado: resgate +${unlockedChest.week.reward} XP em “Ver progresso”.</p>` : '';
+      doneBox.innerHTML = `<em>TREINO CONCLUÍDO</em><h2>${esc(session.title)}</h2><p>${esc(fmtDateLong(session.date))} · ${esc(session.groups.join(' · '))}</p><div class="done-stats"><div><b>${c.done}</b><small>séries registradas</small></div><div><b>${session.exercises.length}</b><small>exercícios</small></div><div><b>${stats.kg > 0 ? fmtKg(Math.round(stats.kg)) + ' kg' : '—'}</b><small>volume em cargas</small></div><div><b>+${xpEarned} XP</b><small>nesta sessão</small></div></div>${trailHook}<p class="muted">O calendário foi atualizado automaticamente. Seu histórico de cargas e repetições está preservado.</p><div class="done-actions"><button type="button" class="primary" id="doneBack">Voltar ao calendário</button><button type="button" class="ghost" id="doneProgress">Ver progresso</button></div>`;
       const b = $('#doneBack'); if (b) b.onclick = goHomeAfterExecution;
       const p = $('#doneProgress'); if (p) p.onclick = openProgress;
       $('#sessionDone').scrollIntoView?.({ block: 'nearest' });
@@ -1050,7 +1582,7 @@
     syncAnatomyForCurrent();
     // Instruções
     const how = $('#how');
-    if (attrs?.instructions?.length) how.innerHTML = `<ol>${attrs.instructions.map(p => `<li>${esc(p)}</li>`).join('')}</ol><small>Tradução automática do catálogo; revisão profissional pendente${attrs.flags?.length ? ' · alertas: ' + esc(attrs.flags.join('; ')) : ''}.</small>`;
+    if (attrs?.instructions?.length) how.innerHTML = `<ol>${attrs.instructions.map(p => `<li>${esc(p)}</li>`).join('')}</ol>${attrs.flags?.length ? `<small>Alertas: ${esc(attrs.flags.join('; '))}.</small>` : ''}`;
     else how.innerHTML = '<small>Instruções ainda não disponíveis para este exercício.</small>';
     // Indicadores de série
     const doneSetIdx = ex.setRecords.findIndex(r => !r.done), activeSet = ui.editingSet != null ? ui.editingSet : (doneSetIdx >= 0 ? doneSetIdx : -1);
@@ -1116,7 +1648,7 @@
     const auth = state.auth || {};
     if (!auth.signedIn) { renderAuth(); syncVisible(); return; }
     if (!auth.onboarded) { renderOnboarding(); syncVisible(); return; }
-    if (ui.view === 'home') renderHome(); else renderExecution();
+    if (ui.view === 'teacher' && isTeacherAccount()) renderTeacher(); else if (ui.view === 'home') renderHome(); else renderExecution();
   }
 
   // ---------------- Ações de UI da execução ----------------
@@ -1147,6 +1679,7 @@
     renderExecution();
     if (res.sessionComplete) {
       showToast('Treino concluído! +20 XP', 3200); bellSound();
+      if (API_AVAILABLE && state.online?.token) { (async () => { const r = await syncOnlineProfile(); if (r.ok) await refreshRanking(); })(); }
       return;
     }
     if (!wasEditing) {
@@ -1211,7 +1744,7 @@
     const stats = sessionVolume(session), c = countSets(session);
     box.innerHTML = `<em>${esc(fmtDateLong(session.date).toUpperCase())}</em><h2>${esc(session.title)}</h2><p class="muted">${esc(session.groups.join(' · '))} · ${c.done} séries${stats.kg > 0 ? ` · volume ${fmtKg(Math.round(stats.kg))} kg` : ''}</p>
       <div class="summary-exercises">${session.exercises.map(ex => { const swapNote = ex.swappedFrom ? `<small class="swap-note">Trocado: ${esc(ex.swappedFrom.name)}</small>` : ''; return `<div class="summary-ex"><b>${esc(ex.name)}</b>${swapNote}<small>${esc(ex.group)} · ${ex.sets} séries · ${ex.repsMin}–${ex.repsMax} rep.</small><ul>${ex.setRecords.map((r, i) => `<li>Série ${i + 1}: ${r.done ? `${r.loadKg != null ? fmtKg(r.loadKg) + ' kg × ' : ''}${r.reps} repeticoes` : 'não registrada'}</li>`).join('')}</ul></div>`; }).join('')}</div>
-      <p class="muted">Revisão técnica das fichas e instruções pendente de profissional CREF. Os registros podem ser corrigidos enquanto a sessão está em andamento.</p>`;
+      <p class="muted">Os registros podem ser corrigidos enquanto a sessão está em andamento.</p>`;
   }
 
   // ---------------- IMC ----------------
@@ -1257,9 +1790,29 @@
     $('#xpChip').onclick = openProgress;
     $('#openProgress')?.addEventListener('click', openProgress);
     $('#progressClose').onclick = () => $('#progressDialog').close();
+    $('#openProfile').onclick = openProfile;
+    $('#profileClose').onclick = () => $('#profileDialog').close();
+    $('#authTeachers').addEventListener('click', e => { const b = e.target.closest('[data-teacher-id]'); if (b) openTeacherProfile(b.dataset.teacherId); });
+    $('#homeTeachers').addEventListener('click', e => { const b = e.target.closest('[data-teacher-id]'); if (b) openTeacherProfile(b.dataset.teacherId); });
+    $('#teacherProfileClose').onclick = () => $('#teacherProfileDialog').close();
+    $('#teacherStudentClose').onclick = () => $('#teacherStudentDialog').close();
+    $('#teacherView').addEventListener('click', e => {
+      const b = e.target.closest('[data-action]'); if (!b) return;
+      if (b.dataset.action === 'build-student') openStudentBuilder(b.dataset.id);
+      else if (b.dataset.action === 'preview-student') openStudentPreview(b.dataset.id);
+    });
+    $('#navTeacher').onclick = () => { if (!isTeacherAccount()) return; ui.view = 'teacher'; renderTeacher(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    $('#profileContent').addEventListener('click', async e => {
+      const equipBtn = e.target.closest('[data-equip-title]');
+      if (equipBtn) { equipTitle(equipBtn.dataset.equipTitle); return; }
+      const btn = e.target.closest('button'); if (!btn) return;
+      if (btn.id === 'refreshRankBtn') { if (state.online?.token) await syncOnlineProfile(); await refreshRanking(); }
+      else if (btn.id === 'activateRankBtn') { await activateFromProfile(); }
+    });
     $('#progressContent').addEventListener('click', e => {
       const btn = e.target.closest('button'); if (!btn) return;
-      if (btn.id === 'clearHistoryBtn') { $('#clearHistoryConfirm').hidden = false; btn.hidden = true; }
+      if (btn.dataset.claimChest) claimChest(btn.dataset.claimChest);
+      else if (btn.id === 'clearHistoryBtn') { $('#clearHistoryConfirm').hidden = false; btn.hidden = true; }
       else if (btn.id === 'clearHistoryCancelBtn') { $('#clearHistoryConfirm').hidden = true; $('#clearHistoryBtn').hidden = false; }
       else if (btn.id === 'clearHistoryConfirmBtn') clearTrainingHistory();
     });
@@ -1280,13 +1833,30 @@
       const btn = e.target.closest('[data-action]'); if (!btn) return;
       const act = btn.dataset.action;
       if (act === 'continue-session') openActiveSession();
+      else if (act === 'cancel-session') { const dlg = $('#cancelSessionDialog'); if (dlg) dlg.showModal(); }
       else if (act === 'start-session') startOrContinueSession(btn.dataset.date || ui.selectedDate);
       else if (act === 'choose-rest-workout') chooseRestWorkout(btn.dataset.date || ui.selectedDate, Number(btn.dataset.weekday));
       else if (act === 'clear-rest-choice') clearRestChoice(btn.dataset.date || ui.selectedDate);
       else if (act === 'summary') { const s = state.sessions.find(x => x.id === btn.dataset.session); if (s) openSummary(s); }
     };
     $('#dayDetails').addEventListener('click', detailClick);
+    $('#dayDetails').addEventListener('mouseover', e => {
+      const li = e.target.closest('.session-preview li[data-ex-id]'); if (li) scheduleExercisePreview(li);
+    });
+    $('#dayDetails').addEventListener('mouseout', e => {
+      const li = e.target.closest('.session-preview li[data-ex-id]'); if (!li) return;
+      if (e.relatedTarget && li.contains(e.relatedTarget)) return;
+      hideExercisePreview();
+    });
+    $('#dayDetails').addEventListener('focusin', e => {
+      const li = e.target.closest('.session-preview li[data-ex-id]'); if (li) scheduleExercisePreview(li);
+    });
+    $('#dayDetails').addEventListener('focusout', () => hideExercisePreview());
+    window.addEventListener('scroll', hideExercisePreview, { passive: true });
     $('#activeBanner').addEventListener('click', detailClick);
+    $('#cancelSessionKeep').onclick = () => $('#cancelSessionDialog').close();
+    $('#cancelSessionClose').onclick = () => $('#cancelSessionDialog').close();
+    $('#cancelSessionConfirm').onclick = () => { $('#cancelSessionDialog').close(); cancelActiveSession(); };
     $('#nextWorkouts').addEventListener('click', e => { const b = e.target.closest('[data-date]'); if (b) selectDate(b.dataset.date); });
     $('#openPlan').onclick = openPlanDialog;
     $('#planClose').onclick = () => $('#planDialog').close();

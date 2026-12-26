@@ -102,6 +102,7 @@ await test('conta local: cadastro com CPF, onboarding mulher/glúteos, plano sem
   assert.equal(await page.locator('#authTitle').innerText(), 'Criar sua conta');
   assert.equal(await page.locator('#anatMale, #anatFemale, .anatomy-seg').count(), 0, 'seletor de anatomia removido do HTML');
   // validações de cadastro
+  await page.locator('#signupName').fill('Maria'); await page.locator('#signupSurname').fill('Silva');
   await page.locator('#signupId').fill('111.111.111-11'); await page.locator('#signupPass').fill('segredo1'); await page.locator('#signupPass2').fill('segredo1');
   await jsClick(page.locator('#signupForm button[type=submit]')); await page.waitForTimeout(80);
   assert.match(await page.locator('#signupError').innerText(), /CPF inválido/);
@@ -116,9 +117,12 @@ await test('conta local: cadastro com CPF, onboarding mulher/glúteos, plano sem
   await jsClick(page.locator('#signupForm button[type=submit]'));
   await page.locator('#onboardingView').waitFor({ state: 'visible' });
   let st = await stateOf(page);
-  assert.equal(st.auth.account.login, '52998224725'); assert.equal(st.auth.account.loginType, 'cpf');
+  assert.equal(st.auth.account.login, null, 'CPF não é guardado em texto puro');
+  assert.equal(st.auth.account.loginType, 'cpf'); assert.equal(st.auth.account.loginMasked, '***.***.***-25');
+  assert.match(st.auth.account.loginHash, /^sha256:/); assert.equal(st.auth.account.name, 'Maria'); assert.equal(st.auth.account.surname, 'Silva');
   assert.equal(st.auth.signedIn, true); assert.equal(st.auth.onboarded, false); assert.equal(st.profile, null);
   assert.ok(!/segredo1/.test(JSON.stringify(st.auth.account)), 'senha não é gravada em texto puro');
+  assert.ok(!/52998224725|529\.982\.247-25/.test(JSON.stringify(st)), 'CPF não fica exposto no estado local');
   assert.match(st.auth.account.passwordHash, /^sha256:/);
   assert.equal(await page.locator('#appMain').isHidden(), true); assert.equal(await page.locator('#dock').isHidden(), true);
   // onboarding: gênero obrigatório
@@ -157,7 +161,8 @@ await test('conta local: cadastro com CPF, onboarding mulher/glúteos, plano sem
   await page.locator('#logoutBtn').click(); await page.waitForTimeout(100);
   assert.equal(await page.locator('#authView').isVisible(), true); assert.equal(await page.locator('#loginForm').isVisible(), true);
   assert.equal(await page.locator('#signupForm').isHidden(), true); assert.equal(await page.locator('#authTitle').innerText(), 'Entrar na sua conta');
-  assert.match(await page.locator('#loginAccountHint').innerText(), /529\.982\.247-25/);
+  assert.match(await page.locator('#loginAccountHint').innerText(), /Conta neste dispositivo: \*\*\*\.\*\*\*\.\*\*\*-25/);
+  assert.ok(!/529\.982\.247-25|52998224725/.test(await page.locator('#authView').innerText()), 'CPF não aparece na tela de login');
   await page.locator('#loginId').fill('529.982.247-25'); await page.locator('#loginPass').fill('errada1');
   await jsClick(page.locator('#loginForm button[type=submit]')); await page.waitForTimeout(150);
   assert.match(await page.locator('#loginError').innerText(), /inválidos/);
@@ -176,6 +181,7 @@ await test('conta local: cadastro com CPF, onboarding mulher/glúteos, plano sem
   const mctx = await openApp({ time: T(2026, 12, 9), fresh: true, viewport: { width: 390, height: 844 } });
   const mp = mctx.page; const mOverflow = () => mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.equal(await mp.locator('#authView').isVisible(), true); assert.ok(await mOverflow() <= 1, 'overflow no cadastro');
+  await mp.locator('#signupName').fill('Ana'); await mp.locator('#signupSurname').fill('Costa');
   await mp.locator('#signupId').fill('mobile@exemplo.com'); await mp.locator('#signupPass').fill('segredo1'); await mp.locator('#signupPass2').fill('segredo1');
   await mp.locator('#signupForm button[type=submit]').click(); await mp.locator('#onboardingView').waitFor({ state: 'visible' });
   assert.ok(await mOverflow() <= 1, 'overflow no onboarding'); assert.equal(await mp.locator('#onboardingView').isVisible(), true);
@@ -186,6 +192,7 @@ await test('conta local: cadastro com CPF, onboarding mulher/glúteos, plano sem
 await test('conta local: cadastro por e-mail, onboarding homem e troca de objetivo para glúteos bloqueada no perfil homem', async () => {
   const ctx = await openApp({ time: T(2026, 12, 9), fresh: true });
   const { page, errors } = ctx;
+  await page.locator('#signupName').fill('João'); await page.locator('#signupSurname').fill('Pereira');
   await page.locator('#signupId').fill('Aluno@Exemplo.com'); await page.locator('#signupPass').fill('senha123'); await page.locator('#signupPass2').fill('senha123');
   await jsClick(page.locator('#signupForm button[type=submit]')); await page.locator('#onboardingView').waitFor({ state: 'visible' });
   await page.locator('input[name="onboardGender"][value="female"]').check();
@@ -213,6 +220,7 @@ await test('conta local: cadastro por e-mail, onboarding homem e troca de objeti
 await test('conta local: cadastro por usuário e login sem diferenciar maiúsculas', async () => {
   const ctx = await openApp({ time: T(2026, 12, 9), fresh: true });
   const { page, errors } = ctx;
+  await page.locator('#signupName').fill('Lucas'); await page.locator('#signupSurname').fill('Andrade');
   await page.locator('#signupId').fill('Aluno.Teste_1'); await page.locator('#signupPass').fill('senha123'); await page.locator('#signupPass2').fill('senha123');
   await jsClick(page.locator('#signupForm button[type=submit]')); await page.locator('#onboardingView').waitFor({ state: 'visible' });
   await page.locator('input[name="onboardGender"][value="male"]').check();
@@ -687,7 +695,7 @@ await test('carga e repetições: chips de carga, grade 1–30, histórico pré-
 
 // 6c — Apagar histórico de treinos/cargas/repetições
 await test('progresso: apagar histórico pede confirmação, remove treinos/cargas/repetições/XP e persiste', async () => {
-  const seed = buildSeedState({ engine, ...CFG_M, programStart: '2026-12-02', completedDates: ['2026-12-02'], loadKg: 20 });
+  const seed = buildSeedState({ engine, ...CFG_M, programStart: '2026-12-02', completedDates: ['2026-12-02'], loadKg: 20, chests: { w1: '2026-12-02T12:00:00.000Z' }, equippedTitle: 't001' });
   const ctx = await openApp({ time: T(2026, 12, 9), seed });
   const { page, errors } = ctx;
   await page.locator('#xpChip').click(); await page.waitForTimeout(100);
@@ -704,12 +712,83 @@ await test('progresso: apagar histórico pede confirmação, remove treinos/carg
   st = await stateOf(page);
   assert.equal(st.sessions.length, 0); assert.equal(st.cycles.length, 0); assert.equal(st.programStart, null);
   assert.equal(st.xp, 0); assert.deepEqual(st.lastLoads, {}); assert.deepEqual(st.lastReps, {}); assert.deepEqual(st.clearedHistory, {});
+  assert.deepEqual(st.chests, {}, 'apagar histórico zera os baús resgatados'); assert.equal(st.equippedTitle, null, 'apagar histórico desequipa o título');
   assert.deepEqual(st.legacyLog, []); assert.deepEqual(st.legacyMarks, {});
   assert.equal(st.auth?.signedIn, true, 'conta local preservada');
   assert.equal(await page.locator('#progressDialog').evaluate(el => el.open), false);
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 }); await page.waitForTimeout(400);
   st = await stateOf(page);
   assert.equal(st.sessions.length, 0); assert.equal(st.xp, 0);
+  assert.deepEqual(errors, []);
+  await finish(ctx);
+});
+
+// 6d — Estrada de Conquistas, ofensiva e baús
+await test('gamificação: Estrada de Conquistas com ofensiva, baú resgatável, XP e persistência', async () => {
+  const seed = buildSeedState({ engine, ...CFG_M, programStart: '2026-12-02', completedDates: ['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07', '2026-12-08'], loadKg: 20 });
+  const ctx = await openApp({ time: T(2026, 12, 9), seed });
+  const { page, errors } = ctx;
+  // cabeçalho: XP + ofensiva visível
+  assert.equal(await page.locator('#xpText').innerText(), '1000 XP');
+  assert.equal(await page.locator('#streakText').isVisible(), true);
+  assert.equal(await page.locator('#streakText').innerText(), '🔥 5');
+  assert.equal(await page.locator('#xpChip').getAttribute('aria-label'), 'Progresso e gamificação: 1000 XP · ofensiva de 5 treinos seguidos');
+  await page.locator('#xpChip').click(); await page.waitForTimeout(100);
+  let text = await page.locator('#progressContent').innerText();
+  assert.match(text, /Nível 11 · 1000 XP/);
+  assert.match(await page.locator('#progressContent .streak-line').innerText(), /Ofensiva: 5 treinos seguidos · dias de descanso não quebram/);
+  assert.equal(await page.locator('#trailTitle').innerText(), 'Semana 2 de 4 · Pegando o ritmo');
+  assert.equal(await page.locator('#trailProgressChip').innerText(), '5 de 20 treinos');
+  assert.match(await page.locator('#trailNext').innerText(), /Baú da Semana 1 liberado: resgate \+50 XP!/);
+  assert.equal(await page.locator('#trail .trail-week.is-done').count(), 1);
+  assert.equal(await page.locator('#trail .trail-week.is-current').getAttribute('data-week'), 'w2');
+  assert.equal(await page.locator('#trail .trail-node.is-done').count(), 2);
+  assert.equal(await page.locator('#trail .trail-node.is-claimable').count(), 1);
+  assert.equal(await page.locator('#trail .trail-node.is-current').getAttribute('data-node'), 'w2n1');
+  const claim = page.locator('#trail [data-claim-chest="w1"]');
+  assert.equal(await claim.innerText(), 'Resgatar +50 XP');
+  assert.equal(await page.locator('#trail .trail-node[data-node="w1c"]').innerText(), '🎁\nBaú da Semana 1\n+50 XP liberado\nResgatar +50 XP');
+  // o baú não entra sozinho no XP
+  let st = await stateOf(page); assert.equal(st.xp, 1000); assert.deepEqual(st.chests, {});
+  await jsClick(claim); await page.waitForTimeout(150);
+  st = await stateOf(page);
+  assert.equal(st.xp, 1050, 'baú resgatado soma +50 XP'); assert.match(st.chests.w1, /^\d{4}-\d{2}-\d{2}T/);
+  assert.equal(await page.locator('#xpText').innerText(), '1050 XP');
+  assert.equal(await page.locator('#trail [data-claim-chest]').count(), 0, 'baú some depois de resgatado');
+  assert.equal(await page.locator('#trail .trail-node[data-node="w1c"]').getAttribute('class'), 'trail-node is-claimed is-chest');
+  text = await page.locator('#progressContent').innerText();
+  assert.match(text, /Nível 11 · 1050 XP/); assert.match(text, /Resgatado · \+50 XP/);
+  assert.match(await page.locator('#trailNext').innerText(), /Faltam 5 treinos para o Baú da Semana 2/);
+  assert.match(await page.locator('#cheer').innerText(), /Baú da Semana 1 resgatado: \+50 XP!/);
+  // persistência após recarregar
+  await page.locator('#progressClose').click();
+  await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(300);
+  assert.equal(await page.locator('#xpText').innerText(), '1050 XP'); assert.equal(await page.locator('#streakText').innerText(), '🔥 5');
+  await page.locator('#xpChip').click(); await page.waitForTimeout(100);
+  assert.equal(await page.locator('#trail .trail-node[data-node="w1c"]').getAttribute('class'), 'trail-node is-claimed is-chest');
+  assert.equal(await page.locator('#trail [data-claim-chest]').count(), 0);
+  assert.match(await page.locator('#progressContent').innerText(), /Nível 11 · 1050 XP/);
+  assert.deepEqual(errors, []);
+  await finish(ctx);
+});
+
+await test('treino concluído: quinto treino libera o Baú da Semana 1 e o resgate fica no progresso', async () => {
+  const seed = buildSeedState({ engine, ...CFG_M, programStart: '2026-12-02', completedDates: ['2026-12-02', '2026-12-03', '2026-12-04', '2026-12-07'], loadKg: 20 });
+  const ctx = await openApp({ time: T(2026, 12, 9), seed });
+  const { page, errors } = ctx;
+  await page.locator('#dayDetails [data-action="start-session"]').click(); await page.waitForTimeout(350);
+  await completeSession(page, { load: '20', reps: '8' });
+  assert.equal(await page.locator('#sessionDone').isVisible(), true);
+  const doneText = await page.locator('#sessionDone').innerText();
+  assert.match(doneText, /Baú da Semana 1 liberado: resgate \+50 XP em “Ver progresso”/);
+  let st = await stateOf(page);
+  assert.equal(st.xp, 1000); assert.deepEqual(st.chests, {}, 'baú ainda não foi resgatado');
+  await jsClick(page.locator('#doneProgress')); await page.waitForTimeout(100);
+  assert.equal(await page.locator('#progressDialog').evaluate(el => el.open), true);
+  assert.match(await page.locator('#trailNext').innerText(), /Baú da Semana 1 liberado: resgate \+50 XP!/);
+  await jsClick(page.locator('#trail [data-claim-chest="w1"]')); await page.waitForTimeout(150);
+  st = await stateOf(page); assert.equal(st.xp, 1050); assert.ok(st.chests.w1);
+  assert.match(await page.locator('#progressContent').innerText(), /Nível 11 · 1050 XP/);
   assert.deepEqual(errors, []);
   await finish(ctx);
 });
@@ -740,13 +819,14 @@ await test('IMC, biblioteca 743 sem 3D e gamificação com mascote apenas no mod
   await card.locator('summary').click(); await card.locator('.gifpic').waitFor();
   await page.waitForFunction(() => { const img = document.querySelector('#listLib .gifpic'); return img && img.complete && img.naturalWidth === 352; });
   const approvedCardText = await card.textContent();
-  assert.doesNotMatch(approvedCardText, /EXECUÇÃO 2D|Demonstração 2D|Animação 2D|revisão técnica pendente/i);
+  assert.doesNotMatch(approvedCardText, /EXECUÇÃO 2D|Demonstração 2D|Animação 2D|revisão técnica pendente|Tradução automática|revisão profissional pendente/i);
   // GIF da internet (180x180) sem legendas de demonstração/revisão
   await page.locator('#query').fill('Abdominal parcial');
   await page.locator('#listLib details summary').first().click();
   await page.waitForFunction(() => { const img = document.querySelector('#listLib .gifpic'); return img && img.complete && img.naturalWidth === 180 && img.naturalHeight === 180; });
   const internetCardText = await page.locator('#listLib details').first().textContent();
-  assert.doesNotMatch(internetCardText, /Demonstração 2D|Animação 2D|revisão técnica pendente/i);
+  assert.doesNotMatch(internetCardText, /Demonstração 2D|Animação 2D|revisão técnica pendente|Tradução automática|revisão profissional pendente|Imagem repetida|Conferir medidas e instruções/i);
+  assert.doesNotMatch(await page.locator('#filters').innerText(), /Imagem repetida|Conferir medidas e instruções/i);
   // Kettlebells: os 3 GIFs 2D (ExerciseGIF animado 480×480 e PasteLift em 2 quadros 352×352); nenhum vídeo 3D do brickgym
   for (const [kbName, kbSize] of [['Giro ao redor da cabeça com peso russo', 480], ['Giro e extensão com peso russo', 352], ['Tríceps acima da cabeça com peso russo', 352]]) {
     await page.locator('#query').fill(kbName);
@@ -771,6 +851,19 @@ await test('IMC, biblioteca 743 sem 3D e gamificação com mascote apenas no mod
   assert.equal(await page.locator('#progressMascot').isVisible(), true);
   assert.match(await page.locator('#progressContent').innerText(), /Mascotes aparecem somente nesta área de gamificação/);
   assert.match(await page.locator('#progressContent').innerText(), /Nível 1 · 0 XP/);
+  assert.match(await page.locator('#progressContent').innerText(), /ESTRADA DE CONQUISTAS/);
+  assert.equal(await page.locator('#trailTitle').innerText(), 'Semana 1 de 4 · Primeiro passo');
+  assert.equal(await page.locator('#trailProgressChip').innerText(), '0 de 20 treinos');
+  assert.match(await page.locator('#trailNext').innerText(), /Faltam 5 treinos para o Baú da Semana 1/);
+  assert.equal(await page.locator('#trail .trail-week').count(), 4, 'quatro semanas na estrada');
+  assert.equal(await page.locator('#trail .trail-week.is-current').getAttribute('data-week'), 'w1');
+  assert.equal(await page.locator('#trail .trail-node').count(), 12, '12 nós (2 marcos + 1 baú por semana)');
+  assert.equal(await page.locator('#trail .trail-node.is-current').count(), 1);
+  assert.equal(await page.locator('#trail .trail-node.is-current').getAttribute('data-node'), 'w1n1');
+  assert.equal(await page.locator('#trail [data-claim-chest]').count(), 0, 'nenhum baú liberado com 0 treinos');
+  assert.equal(await page.locator('#progressContent .badge-grid, #progressContent .achievement').count(), 0, 'grade estática antiga substituída pela estrada');
+  assert.match(await page.locator('#progressContent .streak-line').innerText(), /Ofensiva: 0/);
+  assert.equal(await page.locator('#streakText').isHidden(), true, 'sem ofensiva o chip do cabeçalho não mostra chama');
   await page.locator('#progressClose').click();
   // fecha e recarrega para conferir persistência do IMC
   await page.locator('#imc').evaluate(el => el.close());
@@ -927,6 +1020,15 @@ await test('mobile 390x844: home, execução, plano, biblioteca e IMC sem overfl
   const { page, errors } = ctx;
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(await overflow() <= 1, 'overflow no home');
+  // perfil e estrada no mobile
+  await page.locator('#openProfile').click(); await page.waitForTimeout(120);
+  assert.equal(await page.locator('#profileDialog').evaluate(el => el.open), true);
+  assert.ok(await overflow() <= 1, 'overflow no perfil'); assert.ok(await page.locator('#profileDialog').evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'perfil cabe na largura');
+  assert.equal(await page.locator('#titleList .title-card').count(), 100);
+  await page.locator('#profileClose').click();
+  await page.locator('#xpChip').click(); await page.waitForTimeout(100);
+  assert.ok(await overflow() <= 1, 'overflow na estrada de conquistas'); assert.ok(await page.locator('#progressDialog').evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'estrada cabe na largura');
+  await page.locator('#progressClose').click();
   await page.locator('#openPlan').click(); await page.waitForTimeout(80);
   assert.ok(await page.locator('#planDialog').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
   await page.locator('#planClose').click();
@@ -943,6 +1045,127 @@ await test('mobile 390x844: home, execução, plano, biblioteca e IMC sem overfl
   await page.locator('#execBack').click(); await page.waitForTimeout(200);
   assert.ok(await overflow() <= 1, 'overflow no retorno');
   assert.equal(await page.locator('#activeBanner').isVisible(), true);
+  assert.deepEqual(errors, []);
+  await finish(ctx);
+});
+
+// 10 — Hover de 1s mostra GIF na lista do dia
+await test('calendário: hover de 1 segundo mostra preview com o GIF do exercício', async () => {
+  const ctx = await openApp({ time: T(2026, 12, 9) });
+  const { page, errors } = ctx;
+  const item = page.locator('#dayDetails .session-preview li[data-ex-id]').first();
+  await item.waitFor();
+  assert.equal(await page.locator('#exerciseHoverPreview').isHidden(), true);
+  await item.hover();
+  await page.clock.fastForward(700); await page.waitForTimeout(30);
+  assert.equal(await page.locator('#exerciseHoverPreview').isHidden(), true, 'não pode aparecer antes de 1 s');
+  await page.clock.fastForward(350); await page.waitForTimeout(30);
+  assert.equal(await page.locator('#exerciseHoverPreview').isVisible(), true, 'deve aparecer após 1 s');
+  assert.match(await page.locator('#exerciseHoverImg').getAttribute('src'), /^data:image\/gif;base64,/);
+  assert.ok((await page.locator('#exerciseHoverName').innerText()).length > 0);
+  await page.mouse.move(5, 5); await page.waitForTimeout(80);
+  assert.equal(await page.locator('#exerciseHoverPreview').isHidden(), true);
+  assert.deepEqual(errors, []);
+  await finish(ctx);
+});
+
+// 11 — Cancelar treino em andamento
+await test('treino: cancelar treino pede confirmação, marca como cancelado/falta e persiste', async () => {
+  const ctx = await openApp({ time: T(2026, 12, 9) });
+  const { page, errors } = ctx;
+  await page.locator('#dayDetails [data-action="start-session"]').click(); await page.waitForTimeout(450);
+  await submitSet(page, '20', '8'); await skipRestIfOpen(page);
+  await page.locator('#execBack').click(); await page.waitForTimeout(200);
+  assert.equal(await page.locator('#activeBanner').isVisible(), true);
+  const cancelBtn = page.locator('#activeBanner [data-action="cancel-session"]');
+  assert.equal(await cancelBtn.isVisible(), true, 'botão pequeno Cancelar treino ao lado de Continuar');
+  await jsClick(cancelBtn); await page.waitForTimeout(80);
+  assert.equal(await page.locator('#cancelSessionDialog').evaluate(el => el.open), true);
+  await jsClick(page.locator('#cancelSessionKeep')); await page.waitForTimeout(60);
+  assert.equal(await page.locator('#cancelSessionDialog').evaluate(el => el.open), false);
+  let st = await stateOf(page);
+  assert.equal(st.sessions[0].status, 'in_progress', 'manter treino não altera a sessão');
+  assert.ok(st.activeSessionId);
+  await jsClick(cancelBtn);
+  await jsClick(page.locator('#cancelSessionConfirm')); await page.waitForTimeout(150);
+  st = await stateOf(page);
+  assert.equal(st.sessions[0].status, 'cancelled');
+  assert.equal(st.activeSessionId, null);
+  assert.equal(await page.locator('#activeBanner').isVisible(), false);
+  const days = await calendarMap(page);
+  assert.match(days['2026-12-09'], /\bst-missed\b/, 'cancelado conta como falta');
+  assert.equal(await page.locator('#dayDetails .chip').first().innerText(), 'Falta');
+  assert.match(await page.locator('#dayDetails').innerText(), /cancelado/i);
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 }); await page.waitForTimeout(400);
+  st = await stateOf(page);
+  assert.equal(st.sessions[0].status, 'cancelled');
+  assert.equal(st.activeSessionId, null);
+  assert.deepEqual(errors, []);
+  await finish(ctx);
+});
+
+// 12 — Ala do professor
+await test('professor: cadastro, painel, alunos, treino com nome do professor, XP/emblemas, perfil público e login', async () => {
+  const ctx = await openApp({ time: T(2026, 12, 9), fresh: true });
+  const { page, errors } = ctx;
+  await page.locator('#signupName').fill('Carlos'); await page.locator('#signupSurname').fill('Mendes');
+  await page.locator('#signupId').fill('professor.carlos'); await page.locator('#signupPass').fill('segredo1'); await page.locator('#signupPass2').fill('segredo1');
+  await page.locator('#signupTeacher').check();
+  await jsClick(page.locator('#signupForm button[type=submit]'));
+  await page.locator('#teacherView').waitFor({ state: 'visible' });
+  let st = await stateOf(page);
+  assert.equal(st.auth.account.role, 'teacher'); assert.equal(st.auth.onboarded, true);
+  assert.match(await page.locator('#teacherName').innerText(), /Carlos Mendes/);
+  assert.match(await page.locator('#teacherStats').innerText(), /Professor Iniciante/);
+  assert.equal(await page.locator('#navTeacher').isVisible(), true);
+  for (const id of ['teacherOpenLib', 'teacherOpenAnatomy', 'teacherOpenIMC', 'teacherOpenHome']) assert.equal(await page.locator('#' + id).isVisible(), true, id);
+  // adicionar aluno
+  await page.locator('#studentName').fill('Ana Costa'); await page.locator('#studentLogin').fill('ana@email.com');
+  await page.locator('#studentGender').selectOption('female'); await page.locator('#studentGoal').selectOption('glutes');
+  await page.locator('#studentLevel').selectOption('intermediate'); await page.locator('#studentEquipment').selectOption('academy');
+  await jsClick(page.locator('#teacherAddStudentForm button[type=submit]')); await page.waitForTimeout(100);
+  st = await stateOf(page); assert.equal(st.teacherData.students.length, 1); assert.equal(st.teacherData.students[0].name, 'Ana Costa');
+  assert.match(await page.locator('#teacherStudentsList').innerText(), /Ana Costa/);
+  // montar treino do aluno
+  await jsClick(page.locator('[data-action="build-student"]')); await page.waitForTimeout(80);
+  assert.equal(await page.locator('#teacherStudentDialog').evaluate(el => el.open), true);
+  await jsClick(page.locator('#teacherPlanForm button[type=submit]')); await page.waitForTimeout(150);
+  st = await stateOf(page);
+  const stu = st.teacherData.students[0];
+  assert.equal(st.teacherData.classes, 1); assert.equal(st.teacherData.xp, 20);
+  assert.equal(stu.plan.teacherName, 'Carlos Mendes');
+  assert.match(stu.plan.title, /Treino do professor Carlos Mendes/);
+  assert.match(await page.locator('#teacherStudentsList').innerText(), /Treino do professor Carlos Mendes/);
+  assert.match(await page.locator('#teacherBadges').innerText(), /Primeira aula montada/);
+  assert.match(await page.locator('#teacherStats').innerText(), /20 XP de professor/);
+  // visão do aluno mostra a opção do treino do professor com o nome dele
+  await jsClick(page.locator('[data-action="preview-student"]')); await page.waitForTimeout(80);
+  const preview = await page.locator('#teacherStudentContent').innerText();
+  assert.match(preview, /Treino do professor Carlos Mendes/);
+  assert.match(preview, /Ana Costa/);
+  assert.equal(await page.locator('input[name="studentPlanChoice"][value="teacher"]').isChecked(), true);
+  await jsClick(page.locator('#teacherStudentClose')); await page.waitForTimeout(60);
+  // progresso/rank aparece como professor
+  await page.locator('#xpChip').click(); await page.waitForTimeout(100);
+  assert.match(await page.locator('#progressContent').innerText(), /PROFESSOR/);
+  assert.match(await page.locator('#progressContent').innerText(), /20 XP de professor/);
+  assert.match(await page.locator('#xpText').innerText(), /PROFESSOR · 20 XP/);
+  await page.locator('#progressClose').click();
+  // logout: professor cadastrado aparece na tela inicial com nome e perfil clicável
+  await page.locator('#logoutBtn').click(); await page.waitForTimeout(150);
+  assert.equal(await page.locator('#authView').isVisible(), true);
+  const teachersText = await page.locator('#authTeachers').innerText();
+  assert.match(teachersText, /Carlos Mendes/); assert.match(teachersText, /Professor Iniciante/);
+  await jsClick(page.locator('#authTeachers [data-teacher-id]')); await page.waitForTimeout(80);
+  assert.equal(await page.locator('#teacherProfileDialog').evaluate(el => el.open), true);
+  const profileText = await page.locator('#teacherProfileContent').innerText();
+  assert.match(profileText, /Carlos Mendes/); assert.match(profileText, /PROFESSOR/); assert.match(profileText, /Primeira aula montada/);
+  await jsClick(page.locator('#teacherProfileClose'));
+  // login volta para o painel do professor
+  await page.locator('#loginId').fill('professor.carlos'); await page.locator('#loginPass').fill('segredo1');
+  await jsClick(page.locator('#loginForm button[type=submit]')); await page.waitForTimeout(350);
+  await page.locator('#teacherView').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#teacherName').innerText(), 'Carlos Mendes');
   assert.deepEqual(errors, []);
   await finish(ctx);
 });

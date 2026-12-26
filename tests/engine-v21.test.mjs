@@ -81,7 +81,7 @@ test('motor masculino intermediário: 3+3 nos superiores, 6 exercícios/18 séri
   for (const day of Object.values(cycle.days)) for (const ex of day.exercises) {
     const at = engine.getAttrs(ex.id);
     assert.ok(at.strength, `${ex.id} deve ser Força/Levantamento básico`);
-    assert.ok(at.groups.includes(ex.group), `${ex.id} deve ter ${ex.group} como primário`);
+    assert.ok(at.groups.includes(ex.group) || (ex.group === 'Glúteos' && at.secondaryGroups.includes('Glúteos')), `${ex.id} deve ter ${ex.group} como primário ou secundário do grupo`);
   }
   // GIFs aprovados aparecem como âncoras nos dias correspondentes (demonstração 2D disponível).
   const get = wd => cycle.days[wd].exercises.map(e => e.id);
@@ -288,5 +288,25 @@ test('alternativas de troca: todo exercício dos planos atuais tem 2 opções do
         }
       }
     }
+  }
+});
+
+test('plano de personal trainer: exercícios atuais, âncoras modernas e variações preferidas', () => {
+  const forbidden = new Set(['Reverse_Hyperextension', 'Barbell_Side_Split_Squat', 'Kneeling_Squat', 'Step-up_with_Knee_Raise', 'Lying_Machine_Squat', 'Chair_Squat', 'Good_Morning', 'Weighted_Sissy_Squat', 'Jefferson_Squats', 'Plank']);
+  for (const cfg of [CFG_M, CFG_F]) {
+    const cycle = engine.buildCycle({ ...cfg, cycleIndex: 0 });
+    for (const wd of [1, 2, 3, 4, 5]) {
+      const day = cycle.days[wd];
+      for (const ex of day.exercises) assert.ok(!forbidden.has(ex.id), `dia ${wd}: ${ex.id}`);
+    }
+    const hamDay = cfg.template === 'male' ? cycle.days[5] : cycle.days[1];
+    assert.equal(hamDay.exercises.find(e => e.slotKey === 'ham_hinge')?.id, 'Romanian_Deadlift', `${cfg.template}: dobradiça deve ser terra romeno`);
+    assert.equal(hamDay.exercises.find(e => e.slotKey === 'glute_thrust')?.id, 'Barbell_Hip_Thrust', `${cfg.template}: glúteo deve ser elevação pélvica com barra`);
+    const quadDay = cycle.days[3];
+    const quadLunge = quadDay.exercises.find(e => e.slotKey === 'quad_lunge');
+    assert.ok(['Dumbbell_Lunges', 'Split_Squat_with_Dumbbells', 'Dumbbell_Step_Ups', 'Barbell_Walking_Lunge'].includes(quadLunge?.id), `quad lunge: ${quadLunge?.id}`);
+    const absDay = cfg.template === 'male' ? cycle.days[4] : cycle.days[5];
+    const absOther = absDay.exercises.find(e => e.slotKey === 'abs_other');
+    assert.ok(['Barbell_Ab_Rollout', 'Ab_Roller'].includes(absOther?.id), `abdômen deve preferir rollout/roda abdominal a prancha isométrica: ${absOther?.id}`);
   }
 });

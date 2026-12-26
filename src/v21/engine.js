@@ -142,26 +142,26 @@ globalThis.KrateusEngine = (() => {
     'Abdômen': [
       { key: 'abs_crunch', anchor: true, families: ['crunch'], test: a => /(abdominal|crunch|sit.?up|sit up)/.test(a.norm) && !/(maquina|machine)/.test(a.norm), prefer: a => /(abdominal curto|crunches|3.?4 sit.?up|abdominal parcial|abdominal no solo|crunch.*hands)/.test(a.norm) },
       { key: 'abs_raise', families: ['raise'], test: a => /(elevacao de pernas|leg raise|leg raises|knee raise|hip raise|reverse crunch|hanging|flutter|bicicleta|bicycle|air bike|bent.?knee hip raise)/.test(a.norm), prefer: a => /(bent.?knee hip raise|elevacao do quadril com joelhos|flat bench lying leg raise|elevacao de pernas deitado no banco|hanging leg raise|elevacao de pernas suspensa|leg raises)/.test(a.norm) },
-      { key: 'abs_other', families: ['plank', 'rollout', 'twist', 'other'], test: a => /(prancha|plank|rollout|roda abdominal|ab roller|side bend|russian twist|torcao|twist|windmill|dead bug|hollow|cable crunch|crunch.*polia|pallof)/.test(a.norm), prefer: a => /(ab roller|roda abdominal|plank|prancha|barbell ab rollout|rolamento abdominal|cable crunch|abdominal na polia|dead bug|hollow)/.test(a.norm), preferIds: ['Ab_Roller', 'Plank', 'Cable_Crunch', 'Barbell_Ab_Rollout'], avoid: /(windmill|moinho|side bend|flexao lateral|russian twist|torcao)/ },
+      { key: 'abs_other', families: ['plank', 'rollout', 'twist', 'other'], test: a => /(prancha|plank|rollout|roda abdominal|ab roller|side bend|russian twist|torcao|twist|windmill|dead bug|hollow|cable crunch|crunch.*polia|pallof)/.test(a.norm), prefer: a => /(ab roller|roda abdominal|plank|prancha|barbell ab rollout|rolamento abdominal|cable crunch|abdominal na polia|dead bug|hollow)/.test(a.norm), preferIds: ['Barbell_Ab_Rollout', 'Ab_Roller', 'Plank', 'Cable_Crunch'], avoid: /(windmill|moinho|side bend|flexao lateral|russian twist|torcao)/ },
     ],
     'Quadríceps': [
       { key: 'quad_legpress', anchor: true, mechanic: 'Composto', families: ['leg_press'], test: a => /(prensa|leg press)/.test(a.norm), preferIds: ['Leg_Press'] },
-      { key: 'quad_squat', mechanic: 'Composto', families: ['squat'], test: a => /(agachamento|squat|hack)/.test(a.norm) && !/(prensa|leg press)/.test(a.norm) },
-      { key: 'quad_lunge', mechanic: 'Composto', families: ['lunge'], test: a => /(afundo|avanco|passada|lunge|step.?up|step up|split squat|bulgarian|subida|box step)/.test(a.norm) },
+      { key: 'quad_squat', mechanic: 'Composto', families: ['squat'], test: a => /(agachamento|squat|hack)/.test(a.norm) && !/(prensa|leg press)/.test(a.norm), preferIds: ['Barbell_Squat', 'Hack_Squat', 'Goblet_Squat'] },
+      { key: 'quad_lunge', mechanic: 'Composto', families: ['lunge'], test: a => /(afundo|avanco|passada|lunge|step.?up|step up|split squat|bulgarian|subida|box step)/.test(a.norm), prefer: a => /(afundo|avanco|passada|bulgarian|bulgaro|subida no banco com halteres|step.?up.*halter)/.test(a.norm), preferIds: ['Dumbbell_Lunges', 'Split_Squat_with_Dumbbells', 'Dumbbell_Step_Ups', 'Barbell_Walking_Lunge', 'Barbell_Lunge', 'Dumbbell_Rear_Lunge'] },
       { key: 'quad_ext', mechanic: 'Isolado', families: ['extension'], test: a => /(extensora|leg extension|extension)/.test(a.norm) },
     ],
     'Panturrilhas': [
-      { key: 'calf_standing', anchor: true, families: ['standing'], test: a => /(em pe|em pe|standing|donkey|burro|rocking|smith machine calf|calf press)/.test(a.norm) && !/(sentado|seated)/.test(a.norm) },
-      { key: 'calf_seated', families: ['seated'], test: a => /(sentado|seated)/.test(a.norm) },
+      { key: 'calf_standing', anchor: true, families: ['standing'], test: a => /(em pe|em pe|standing|donkey|burro|rocking|smith machine calf|calf press)/.test(a.norm) && !/(sentado|seated)/.test(a.norm), preferIds: ['Standing_Calf_Raises', 'Smith_Machine_Calf_Raise', 'Calf_Press_On_The_Leg_Press_Machine', 'Calf_Press'] },
+      { key: 'calf_seated', families: ['seated'], test: a => /(sentado|seated)/.test(a.norm), preferIds: ['Seated_Calf_Raise', 'Dumbbell_Seated_One-Leg_Calf_Raise', 'Barbell_Seated_Calf_Raise'] },
     ],
     'Posteriores': [
       { key: 'ham_hinge', anchor: true, mechanic: 'Composto', families: ['hinge'], test: a => /(stiff|romanian|rdl|deadlift|terra|good morning|hinge|levantamento terra)/.test(a.norm), prefer: a => /(romanian|terra romeno|stiff.?leg.*dumbbell|stiff.?leg.*barbell|terra com pernas estendidas)/.test(a.norm), preferIds: ['Romanian_Deadlift', 'Stiff-Legged_Dumbbell_Deadlift', 'Stiff-Legged_Barbell_Deadlift'], avoid: /(clean|snatch|swing|balanco)/ },
       { key: 'ham_curl', families: ['curl'], test: a => /(flexora|leg curl|curl.*(perna|ham|leg)|nordic|glute.?ham|ball.*curl|bola.*flexora)/.test(a.norm), prefer: a => /(seated leg curl|lying leg curls|ball leg curl|flexora|leg curl)/.test(a.norm), preferIds: ['Seated_Leg_Curl', 'Lying_Leg_Curls'] },
-      { key: 'ham_other', families: ['other', 'hinge', 'curl'], test: a => /(good morning|deadlift|hip extension|extensao de quadril|glute.?ham|hyperextension|back extension|puxada de quadril|pull.?through|leg curl|flexora)/.test(a.norm), prefer: a => /(glute.?ham|nordic|leg curl|flexora|good morning|deadlift)/.test(a.norm), avoid: /(swing|balanco|clean|snatch|one.?arm.*swing)/ },
+      { key: 'ham_other', families: ['other', 'hinge', 'curl'], test: a => /(good morning|deadlift|hip extension|extensao de quadril|glute.?ham|hyperextension|back extension|puxada de quadril|pull.?through|leg curl|flexora|nordic)/.test(a.norm), prefer: a => /(glute.?ham|nordic|flexao nordica|leg curl|flexora|extensao de quadril|hip extension)/.test(a.norm), preferIds: ['Natural_Glute_Ham_Raise', 'Floor_Glute-Ham_Raise', 'Lying_Leg_Curls', 'Seated_Leg_Curl'], avoid: /(swing|balanco|clean|snatch|one.?arm.*swing|bom dia|good morning|levantamento terra|deadlift)/ },
     ],
     'Glúteos': [
       { key: 'glute_thrust', anchor: true, mechanic: 'Composto', families: ['thrust'], test: a => /(hip thrust|glute bridge|bridge|ponte|elevacao pelvica|elevacao de pelvis|glute bridge)/.test(a.norm), prefer: a => /(barbell hip thrust|elevacao pelvica com barra|barbell glute bridge|ponte de gluteos com barra|hip thrust)/.test(a.norm), preferIds: ['Barbell_Hip_Thrust', 'Barbell_Glute_Bridge'] },
-      { key: 'glute_lunge', mechanic: 'Composto', families: ['lunge', 'squat'], test: a => /(lunge|afundo|avanco|passada|step.?up|step up|bulgarian|split squat|agachamento|squat|kneeling squat|sumo)/.test(a.norm) },
+      { key: 'glute_lunge', mechanic: 'Composto', families: ['lunge', 'squat'], allowSecondaryGroup: true, test: a => /(lunge|afundo|avanco|passada|step.?up|step up|bulgarian|split squat|agachamento|squat|kneeling squat|sumo)/.test(a.norm), prefer: a => /(afundo|avanco|passada|bulgarian|bulgaro|subida no banco com halteres|step.?up.*halter)/.test(a.norm), preferIds: ['Dumbbell_Lunges', 'Split_Squat_with_Dumbbells', 'Dumbbell_Step_Ups', 'Smith_Single-Leg_Split_Squat', 'Barbell_Walking_Lunge', 'Barbell_Lunge', 'Dumbbell_Rear_Lunge'] },
       { key: 'glute_iso', mechanic: 'Isolado', families: ['abduction', 'kickback', 'bridge'], test: a => /(abdutor|abductor|abducao|abduction|kickback|coice|gluteo|glute bridge|ponte|leg lift|butt lift|hip extension|extensao de quadril)/.test(a.norm) },
       { key: 'glute_other', families: ['kickback', 'abduction', 'bridge', 'other'], test: a => /(kickback|coice|abdutor|abductor|abduction|glute|ponte|bridge|hip extension|extensao de quadril|swing|puxada de quadril|pull.?through)/.test(a.norm) },
     ],
@@ -250,9 +250,10 @@ globalThis.KrateusEngine = (() => {
   }
 
   // Exclui padrões arcaicos/em desuso e máquinas obsoletas das alternativas de troca.
-  const ARCHAIC_EXERCISE_PATTERNS = /(behind.?the.?neck|atras da cabeca|atras do corpo|por tras|guilhotina|guillotine|jefferson|sissy|zercher|good morning|bom dia|maquina de alavanca|leverage|lying machine|agachamento deitado|agachamento na cadeira|chair squat|reverse hyper|extensao lombar reversa|glute.?ham|banco de gluteos|standing leg curl|flexao de joelho em pe|encolhimento na maquina de panturrilha|calf-machine|smith machine hip raise|elevacao de quadril na barra guiada|smith machine hang|encaixe alto suspenso|smith machine pistol|agachamento pistola na barra|smith machine reverse calf|smith machine behind|encolhimento por tras|smith machine one-arm|remada alta unilateral|smith machine leg press|prensa de pernas na barra|smith machine stiff|terra com pernas estendidas na barra guiada|arrancada em avanco|rocky|gironda|otis|svend|london bridge|wrist roller|enrolador de punhos|pescoco|neck|treno|sled|cordas navais|battling|rope climb|subida na corda|muscle.?up|kipping|argolas|ring|platform hamstring|balance board|prancha de equilibrio|compressao manual|pin[cç]a de anilhas|plate pinch|hand squeeze|abraco.*urso|bear hug|soviet|turco|turkish|windmill|moinho|russian twist|giro russo|side bend|flexao lateral|hyperextension|extensao lombar no banco|snatch|clean|jerk|arranco|arremesso|encaixe|salto|jump|pliometr|plyo|handstand|pike push|burpee|rosca deitada em banco alto|correntes|elasticos suspensos|elastico.*suspens|suspens.*elastico|agachamento aberto|agachamento ate o banco|agachamento na caixa|agachamento com barra atras|overhead squat|peso russo acima da cabeca)/;
+  const ARCHAIC_EXERCISE_PATTERNS = /(behind.?the.?neck|atras da cabeca|atras do corpo|por tras|guilhotina|guillotine|jefferson|sissy|zercher|good morning|bom dia|maquina de alavanca|leverage|lying machine|agachamento deitado|agachamento na cadeira|chair squat|reverse hyper|extensao lombar reversa|banco de gluteos|standing leg curl|flexao de joelho em pe|encolhimento na maquina de panturrilha|calf-machine|smith machine hip raise|elevacao de quadril na barra guiada|smith machine hang|encaixe alto suspenso|smith machine pistol|agachamento pistola na barra|smith machine reverse calf|smith machine behind|encolhimento por tras|smith machine one-arm|remada alta unilateral|smith machine leg press|prensa de pernas na barra|smith machine stiff|terra com pernas estendidas na barra guiada|arrancada em avanco|rocky|gironda|otis|svend|london bridge|wrist roller|enrolador de punhos|pescoco|neck|treno|sled|cordas navais|battling|rope climb|subida na corda|muscle.?up|kipping|argolas|ring|platform hamstring|balance board|prancha de equilibrio|compressao manual|pin[cç]a de anilhas|plate pinch|hand squeeze|abraco.*urso|bear hug|soviet|turco|turkish|windmill|moinho|russian twist|giro russo|side bend|flexao lateral|hyperextension|extensao lombar no banco|snatch|clean|jerk|arranco|arremesso|encaixe|salto|jump|pliometr|plyo|handstand|pike push|burpee|rosca deitada em banco alto|correntes|elasticos suspensos|elastico.*suspens|suspens.*elastico|agachamento aberto|agachamento ate o banco|agachamento na caixa|agachamento com barra atras|overhead squat|peso russo acima da cabeca)/;
   const ARCHAIC_EQUIPMENT = new Set(['Outro', 'Bola medicinal']);
   const CURRENT_EQUIPMENT_WEIGHT = { Halteres: 20, 'Barra reta': 18, Polia: 18, 'Barra W': 16, 'Peso russo': 14, 'Máquina': 12, Elásticos: 8, 'Peso corporal': 6, 'Bola suíça': 4 };
+  const isModernExercise = a => !ARCHAIC_EXERCISE_PATTERNS.test(a.norm) && !ARCHAIC_EQUIPMENT.has(a.equip);
 
   function createEngine(catalog, options = {}) {
     const mediaSet = options.mediaSet instanceof Set ? options.mediaSet : new Set(options.mediaIds || []);
@@ -315,7 +316,7 @@ globalThis.KrateusEngine = (() => {
       const slotDefs = SLOT_RULES[group] || [];
       const validFams = new Set(slotDefs.flatMap(d => d.families || []));
       const pool = records.filter(a => a.id !== exerciseId && a.strength && a.groups.includes(group) &&
-        !ARCHAIC_EXERCISE_PATTERNS.test(a.norm) && !ARCHAIC_EQUIPMENT.has(a.equip) &&
+        isModernExercise(a) &&
         allowedByEquipment(a, equipment) && allowedByLimitations(a, limitations));
       const sameMachine = (a, fam) => fam === origFam && a.equip === orig.equip;
       const functional = validFams.size && validFams.has(origFam)
@@ -397,10 +398,13 @@ globalThis.KrateusEngine = (() => {
     }
 
     function pickForSlot(slot, ctx, relaxLevel = false) {
-      const pool = records.filter(a => a.strength && a.groups.includes(slot.group) &&
+      const basePool = records.filter(a => a.strength &&
+        (a.groups.includes(slot.group) || (slot.allowSecondaryGroup && a.secondaryGroups.includes(slot.group))) &&
         allowedByEquipment(a, ctx.equipment) &&
         (relaxLevel || allowedByLevel(a, ctx.levelKey)) &&
         allowedByLimitations(a, ctx.limitations) && !ctx.usedIds.has(a.id));
+      const modernPool = basePool.filter(isModernExercise);
+      const pool = modernPool.length ? modernPool : basePool;
       if (!pool.length) return { error: 'sem_candidatos', slot: slot.key, group: slot.group };
       let best = null, bestScore = -Infinity;
       for (const a of pool) {
@@ -410,7 +414,7 @@ globalThis.KrateusEngine = (() => {
         if (slot.families && slot.families.includes(fam)) score += 40;
         if (slot.mechanic && a.mechanic === slot.mechanic) score += 20;
         if (slot.prefer && slot.prefer(a)) score += 45;
-        if (slot.preferIds && slot.preferIds.includes(a.id)) score += 45;
+        if (slot.preferIds && slot.preferIds.includes(a.id)) score += 45 - slot.preferIds.indexOf(a.id) * 6;
         if (slot.avoid && slot.avoid.test(a.norm)) score -= 110;
         if (ctx.mediaSet.has(a.id)) score += 12;
         if (ctx.usedFamilies.has(slot.group + ':' + fam) && !slot.allowRepeatFamily) score -= 55;
