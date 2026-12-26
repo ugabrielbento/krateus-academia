@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [Correção do logo KRATEUS FIT cortado] — 2026-12-26
+
+### Corrigido
+
+- O logo KRATEUS FIT aparecia cortado na base/laterais na entrada e na tela de carregamento (as letras itálicas ultrapassavam a caixa do gradiente com `background-clip: text`). Corrigido com `line-height: 1` nos contêineres e `padding: .08em .14em` (com margens negativas equivalentes) nos spans `.logo-krateus`/`.logo-fit`, mantendo o espaçamento visual entre as palavras; mesma correção aplicada ao logo do card social.
+- Confirmado em capturas ampliadas 2× (desktop 1440×900 e mobile 390×844, entrada e splash): letras completas em KRATEUS e FIT, sem corte na base, topo ou laterais; card social regenerado (`assets/brand/social-card.jpg`).
+- Teste E2E do logo agora exige padding nos spans e `line-height ≥ font-size`.
+
 ## [Artes da atleta movidas para Crateús Academia, entrada em luz/energia e logo corrigido] — 2026-12-26
 
 ### Alterado

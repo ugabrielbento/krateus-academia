@@ -149,3 +149,10 @@ Geradas capturas sem relógio falso, offline: `reports/shots/desktop-home.png`, 
 - `node tests/e2e-v21.mjs`: **24/24 PASS** (entrada valida ausência de `hero-entry`/`.gate-woman`, `gate-fx` com `gate-grid-move`/`gate-beam-a`/`gate-beam-b`/`gate-orb`, logo com gap entre 6 e 9 px e reflexo `logo-sheen`).
 - `node tests/engine-v21.test.mjs`: **15/15 PASS**; `rank-api` **1/1**, `profile-ranking` **1/1**, `admin-teacher` **1/1**.
 - `node scripts/prepare-deploy.mjs` e smoke do pacote Node: `GET /` 200, `GET /social-card.jpg` 200 `image/jpeg`, `GET /api/health` 200; site local em `http://127.0.0.1:8770/`.
+
+## Atualização v21 (26/12/2026) — correção do logo cortado (entrada e splash)
+
+- Diagnóstico: com `background-clip: text`, o gradiente só pinta dentro da caixa do span; as letras itálicas do Impact ultrapassavam essa caixa na base e nas laterais, deixando o logo com aspecto cortado na entrada e na tela de carregamento.
+- Correção: `line-height: 1` em `.gate-logo`/`.splash-logo` e `padding: .08em .14em` com margens negativas equivalentes em `.logo-krateus` e `.logo-fit`; mesma proteção no logo do card.
+- Conferência visual com capturas 2× (desktop 1440×900 e mobile 390×844): `reports/_logo-bug-desktop-entry.png`, `_logo-bug-mobile-entry.png`, `_logo-bug-desktop-splash.png`, `_logo-bug-mobile-splash.png`; letras completas, sem corte, sem overflow horizontal; card social regenerado (1200×630).
+- `node tests/e2e-v21.mjs`: **24/24 PASS** com novas asserções de padding (`> 0`) e `line-height ≥ font-size` no logo; `engine 15/15`, `rank-api 1/1`, `profile-ranking 1/1`, `admin-teacher 1/1`; deploy regenerado e smoke `200`.

@@ -32,9 +32,9 @@ html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#02091a;
 .content{position:absolute;left:72px;top:56px;width:1020px}
 .eyebrow{display:inline-flex;align-items:center;gap:10px;padding:9px 16px;border:1px solid #ffffff38;border-radius:999px;background:#031024c9;font:800 14px Arial;letter-spacing:2.2px;color:#e8f3ff}
 .eyebrow i{width:9px;height:9px;border-radius:50%;background:#ff931e;box-shadow:0 0 0 5px #ff931e33}
-.logo{margin-top:22px;display:flex;align-items:baseline;gap:9px;font:italic 1000 54px/1 Impact,"Arial Black",Arial;letter-spacing:-.4px;filter:drop-shadow(0 10px 26px #000a)}
-.logo .k{display:inline-block;background:linear-gradient(105deg,#9db8db 0%,#dfeaf9 28%,#ffffff 39%,#ffffff 45%,#c2d6ef 51%,#91add4 64%,#f3f8ff 82%,#b2cae6 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 16px #79b9ff42)}
-.logo .f{display:inline-block;background:linear-gradient(105deg,#ff8a16 0%,#ffa62e 24%,#fff2d2 40%,#ffbe52 48%,#ff8a16 60%,#ff7a00 82%,#ffa62e 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 16px #ff8a1666);letter-spacing:.4px}
+.logo{margin-top:22px;display:flex;align-items:baseline;gap:9px;font:italic 1000 54px/1.06 Impact,"Arial Black",Arial;letter-spacing:-.4px;filter:drop-shadow(0 10px 26px #000a)}
+.logo .k{display:inline-block;padding:.08em .14em;margin:-.08em -.14em;background:linear-gradient(105deg,#9db8db 0%,#dfeaf9 28%,#ffffff 39%,#ffffff 45%,#c2d6ef 51%,#91add4 64%,#f3f8ff 82%,#b2cae6 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 16px #79b9ff42)}
+.logo .f{display:inline-block;padding:.08em .14em;margin:-.08em -.14em;background:linear-gradient(105deg,#ff8a16 0%,#ffa62e 24%,#fff2d2 40%,#ffbe52 48%,#ff8a16 60%,#ff7a00 82%,#ffa62e 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 16px #ff8a1666);letter-spacing:.4px}
 h1{margin:22px 0 18px;font:italic 1000 106px/.88 Impact,"Arial Black",Arial;letter-spacing:-2px;text-shadow:0 16px 44px #000c}
 h1 em{font-style:italic;background:linear-gradient(105deg,#ffbe52 0%,#ff9d2e 45%,#ffd18a 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 p{margin:0 0 22px;max-width:780px;font:600 23px/1.4 Arial;color:#dce9fa;text-shadow:0 2px 12px #000b}

@@ -1224,7 +1224,7 @@ await test('entrada: tela de carregamento, marca KRATEUS FIT sem Crateús Academ
     const wrap = document.querySelector('.gate-logo');
     const k = wrap.querySelector('.logo-krateus'), f = wrap.querySelector('.logo-fit');
     const ck = getComputedStyle(k), cf = getComputedStyle(f), cw = getComputedStyle(wrap);
-    return { kAnim: ck.animationName, fAnim: cf.animationName, kBg: ck.backgroundImage, fBg: cf.backgroundImage, gap: cw.columnGap, font: cw.fontFamily, clip: ck.backgroundClip || ck.webkitBackgroundClip, fill: ck.webkitTextFillColor };
+    return { kAnim: ck.animationName, fAnim: cf.animationName, kBg: ck.backgroundImage, fBg: cf.backgroundImage, gap: cw.columnGap, font: cw.fontFamily, clip: ck.backgroundClip || ck.webkitBackgroundClip, fill: ck.webkitTextFillColor, padTop: ck.paddingTop, padBottom: ck.paddingBottom, padSide: ck.paddingLeft, lineH: cw.lineHeight, fontSize: cw.fontSize };
   });
   assert.equal(logoInfo.kAnim, 'logo-sheen', 'reflexo animado no KRATEUS');
   assert.equal(logoInfo.fAnim, 'logo-sheen', 'reflexo animado no FIT');
@@ -1234,6 +1234,9 @@ await test('entrada: tela de carregamento, marca KRATEUS FIT sem Crateús Academ
   assert.ok(logoGap >= 6 && logoGap <= 9, `KRATEUS e FIT separados sem exagero (gap ${logoGap}px)`);
   assert.match(logoInfo.font, /Impact/i);
   assert.equal(logoInfo.clip, 'text');
+  // padding no span com background-clip:text evita corte das letras itálicas (base/topo/laterais)
+  assert.ok(parseFloat(logoInfo.padTop) > 0 && parseFloat(logoInfo.padBottom) > 0 && parseFloat(logoInfo.padSide) > 0, 'padding protege o glifo do corte');
+  assert.ok(parseFloat(logoInfo.lineH) >= parseFloat(logoInfo.fontSize) * 0.99, 'line-height 1 ou maior no logo');
   assert.equal(await page.locator('#splash .logo-krateus').count(), 1, 'logo do splash no mesmo estilo');
   assert.equal(await page.locator('#splash .logo-fit').count(), 1);
   assert.ok(!/Crate[uú]s Academia|KRATEUS ACADEMIA/i.test(authText), 'entrada sem marca antiga');
