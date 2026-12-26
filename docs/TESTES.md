@@ -128,6 +128,11 @@ Geradas capturas sem relógio falso, offline: `reports/shots/desktop-home.png`, 
 - `node scripts/make-social-card.mjs`: gera `assets/brand/social-card.jpg` (1200×630, ~134 KB).
 - `node scripts/prepare-deploy.mjs`: PASS; `deploy/static` e `deploy/node` incluem `social-card.jpg` e o `rank-server` serve `GET /social-card.jpg` (200, `image/jpeg`).
 
+## Atualização v21 (26/12/2026) — logo KRATEUS FIT metálico com reflexo animado
+
+- Revisão visual do logo (recortes em 100%, 65%, 35% e 0% da animação e splash): KRATEUS em Impact itálico prata/azul, FIT em laranja/dourado, palavras separadas com gap e banda de luz branca atravessando as letras (`logo-sheen`, 3,6s); no splash o reflexo aparece no centro de “KRATEUS” e em “FIT”; card social com o mesmo logo em gradiente estático.
+- `prefers-reduced-motion`: reflexo do logo fica estático em `background-position:50% 0`.
+
 ## Atualização v21 (26/12/2026) — remoção de “personal grátis” e atleta animada
 
 - `node scripts/build-v21.mjs`: PASS; embute `hero-entry.webp` (95.512 bytes) e `hero-entry-flex.webp` (90.766 bytes) no CSS, além de validar ambos como WebP.
@@ -135,3 +140,12 @@ Geradas capturas sem relógio falso, offline: `reports/shots/desktop-home.png`, 
 - `node tests/e2e-v21.mjs`: **24/24 PASS** (caso de entrada atualizado: título **KRATEUS FIT — Musculação e Treino**, metatags/splash/entrada sem “grátis” ou “personal”, animação `gate-flex` 3.2s com duas artes distintas, CTA e mobile).
 - `node scripts/make-social-card.mjs`: gera `assets/brand/social-card.jpg` (1200×630, 131.352 bytes).
 - `node scripts/prepare-deploy.mjs` e smoke do pacote Node: `GET /` 200 (74,5 MB, título novo, splash presente, sem marca antiga), `GET /social-card.jpg` 200 `image/jpeg`, `GET /api/health` 200.
+
+## Atualização v21 (26/12/2026) — artes da atleta fora do KRATEUS FIT, entrada em luz/energia e logo corrigido
+
+- Artes da atleta e prévias movidas para `C:\Users\User\Documents\Projetos\_backups\CrateusAcademia-pre-v21-20261225-211945\artes-atleta` (`hero-entry.webp`, `hero-entry-flex.webp`, `social-card.jpg` antigo, `preview/` com GIF `entrada-mulher.gif`, frames, capturas e scripts de captura); removidas de `assets/brand` e do Git do KRATEUS FIT.
+- Revisão visual desktop 1440×900 e mobile 390×844: entrada sem imagens de atleta (`#authView img` = 0, `.gate-woman` = 0, overflow = 0), fundo `gate-fx` com grade animada, feixes e orbe; logo com gap de ~8 px entre KRATEUS e FIT, KRATEUS prata/azul e FIT laranja vivo com `logo-sheen`; nenhum erro de console. Card social novo em `assets/brand/social-card.jpg` (1200×630, tipográfico, sem atleta).
+- `node scripts/build-v21.mjs`: PASS sem embutir WebPs da atleta.
+- `node tests/e2e-v21.mjs`: **24/24 PASS** (entrada valida ausência de `hero-entry`/`.gate-woman`, `gate-fx` com `gate-grid-move`/`gate-beam-a`/`gate-beam-b`/`gate-orb`, logo com gap entre 6 e 9 px e reflexo `logo-sheen`).
+- `node tests/engine-v21.test.mjs`: **15/15 PASS**; `rank-api` **1/1**, `profile-ranking` **1/1**, `admin-teacher` **1/1**.
+- `node scripts/prepare-deploy.mjs` e smoke do pacote Node: `GET /` 200, `GET /social-card.jpg` 200 `image/jpeg`, `GET /api/health` 200; site local em `http://127.0.0.1:8770/`.

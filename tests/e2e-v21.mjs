@@ -1213,25 +1213,44 @@ await test('entrada: tela de carregamento, marca KRATEUS FIT sem Crateús Academ
   assert.equal(await page.locator('#authView').isVisible(), true, 'entrada visível após carregamento');
   assert.equal(await page.locator('#heroStartBtn').isVisible(), true, 'CTA principal visível');
   const authText = await page.locator('#authView').innerText();
-  assert.match(authText, /KRATEUS FIT/i);
+  assert.match(authText, /KRATEUS\s+FIT/i);
   assert.ok(!/grátis|gratis|personal/i.test(authText), 'entrada sem "personal" ou "grátis"');
   const heroText = await page.locator('.gate-hero').innerText();
-  assert.match(heroText, /KRATEUS FIT/i);
+  assert.match(heroText, /KRATEUS\s+FIT/i);
   assert.match(heroText, /COMEÇAR AGORA/);
   assert.ok(!/PERSONAL TRAINING|grátis|gratis|SEU TREINO|EVOLUÇÃO|743 exercícios|Professor\(a\)|Anatomia 3D|treinos por semana|desculpas/i.test(heroText), 'hero sem textos, números ou badges removidos');
-  assert.ok(!/Crate[uú]s Academia|KRATEUS ACADEMIA/i.test(authText), 'entrada sem marca antiga');
-  // atleta feminina animada: duas artes (normal e bíceps flexionado) com crossfade CSS
-  assert.equal(await page.locator('.gate-woman').count(), 1, 'camada da atleta presente');
-  const woman = await page.evaluate(() => {
-    const el = document.querySelector('.gate-woman');
-    const a = getComputedStyle(el, '::before'), b = getComputedStyle(el, '::after');
-    return { a: a.backgroundImage, b: b.backgroundImage, anim: b.animationName, dur: b.animationDuration };
+  // logo KRATEUS FIT: palavras separadas, gradiente metálico e reflexo de luz animado
+  const logoInfo = await page.evaluate(() => {
+    const wrap = document.querySelector('.gate-logo');
+    const k = wrap.querySelector('.logo-krateus'), f = wrap.querySelector('.logo-fit');
+    const ck = getComputedStyle(k), cf = getComputedStyle(f), cw = getComputedStyle(wrap);
+    return { kAnim: ck.animationName, fAnim: cf.animationName, kBg: ck.backgroundImage, fBg: cf.backgroundImage, gap: cw.columnGap, font: cw.fontFamily, clip: ck.backgroundClip || ck.webkitBackgroundClip, fill: ck.webkitTextFillColor };
   });
-  assert.match(woman.a, /^url\("data:image\/webp;base64,/);
-  assert.match(woman.b, /^url\("data:image\/webp;base64,/);
-  assert.notEqual(woman.a, woman.b, 'quadros diferentes de movimento');
-  assert.equal(woman.anim, 'gate-flex', 'animação de flexão do músculo ativa');
-  assert.equal(woman.dur, '3.2s');
+  assert.equal(logoInfo.kAnim, 'logo-sheen', 'reflexo animado no KRATEUS');
+  assert.equal(logoInfo.fAnim, 'logo-sheen', 'reflexo animado no FIT');
+  assert.match(logoInfo.kBg, /linear-gradient/, 'KRATEUS metálico');
+  assert.match(logoInfo.fBg, /linear-gradient/, 'FIT laranja/dourado');
+  const logoGap = parseFloat(logoInfo.gap);
+  assert.ok(logoGap >= 6 && logoGap <= 9, `KRATEUS e FIT separados sem exagero (gap ${logoGap}px)`);
+  assert.match(logoInfo.font, /Impact/i);
+  assert.equal(logoInfo.clip, 'text');
+  assert.equal(await page.locator('#splash .logo-krateus').count(), 1, 'logo do splash no mesmo estilo');
+  assert.equal(await page.locator('#splash .logo-fit').count(), 1);
+  assert.ok(!/Crate[uú]s Academia|KRATEUS ACADEMIA/i.test(authText), 'entrada sem marca antiga');
+  // artes da atleta foram movidas para o Crateús Academia; entrada usa luz/energia em CSS
+  assert.ok(!/hero-entry|gate-woman/i.test(html), 'nenhuma arte da atleta no KRATEUS FIT');
+  assert.equal(await page.locator('.gate-woman').count(), 0);
+  assert.equal(await page.locator('#authView img').count(), 0, 'entrada sem imagens de atleta');
+  const fx = await page.evaluate(() => {
+    const el = document.querySelector('.gate-fx');
+    if (!el) return null;
+    const beams = [...el.querySelectorAll('i')].map(i => getComputedStyle(i).animationName);
+    return { grid: getComputedStyle(el, '::before').animationName, beams, bg: getComputedStyle(el).backgroundImage };
+  });
+  assert.ok(fx, 'camada de luz/energia presente');
+  assert.equal(fx.grid, 'gate-grid-move', 'grade em perspectiva animada');
+  assert.deepEqual(fx.beams, ['gate-beam-a', 'gate-beam-b', 'gate-orb'], 'feixes de luz animados');
+  assert.match(fx.bg, /radial-gradient/, 'fundo com brilho radial');
   // CTA leva para criar conta quando ainda não há conta local
   await page.locator('#heroStartBtn').click(); await page.waitForTimeout(180);
   assert.equal(await page.locator('#signupForm').isVisible(), true, 'CTA abre o cadastro');

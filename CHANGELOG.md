@@ -1,5 +1,22 @@
 # CHANGELOG
 
+## [Artes da atleta movidas para Crateús Academia, entrada em luz/energia e logo corrigido] — 2026-12-26
+
+### Alterado
+
+- Artes da atleta (`assets/brand/hero-entry.webp`, `hero-entry-flex.webp` e `social-card.jpg` com ela) e prévias (GIF, frames, capturas, scripts de captura) movidas para `C:\Users\User\Documents\Projetos\_backups\CrateusAcademia-pre-v21-20261225-211945\artes-atleta` e removidas do KRATEUS FIT; `scripts/build-v21.mjs` não embute mais WebPs e o CSS não tem mais `.gate-woman`/`gate-flex`.
+- Entrada refeita sem imagem de atleta: fundo de luz/energia em CSS (`gate-fx`) com grade em perspectiva animada, feixes laranja e azul e orbe pulsante; marca grande + CTA à esquerda e card de login à direita no desktop, empilhado e centralizado no mobile/tablet, sem overflow.
+- Logo corrigido após revisão: espaçamento entre KRATEUS e FIT reduzido para 6–8 px (antes até 15 px), FIT com gradiente laranja/dourado mais saturado (sem aspecto amarronzado) e o reflexo `logo-sheen` mantido; mesma correção no splash e no card.
+- Card social refeito como peça tipográfica sem atleta (`scripts/make-social-card.mjs` não lê mais arte), mantendo metatags `og:*`/`twitter:*` e rota `/social-card.jpg`.
+- `assets/README.md`, README, docs e teste E2E da entrada atualizados (sem `.gate-woman`, valida `.gate-fx`, gap do logo entre 6 e 9 px e ausência de `hero-entry` no HTML).
+
+## [Logo KRATEUS FIT metálico com reflexo animado] — 2026-12-26
+
+### Alterado
+
+- Marca **KRATEUS FIT** refeita na entrada, no splash e no card: palavras separadas por espaçamento próprio (`column-gap`), **KRATEUS** em prata/azul metálico (`#9db8db → #ffffff → #91add4`) e **FIT** em laranja/dourado (`#ff7a00 → #fff5dd → #ffb347`), com `-webkit-background-clip:text` e brilho de luz via `logo-sheen` (3,6 s) atravessando as letras, além de glow azul/laranja. Em `prefers-reduced-motion` o reflexo fica estático.
+- Card social atualizado com o mesmo logo metálico (estático) e build/deploy regenerados.
+
 ## [Atleta animada e remoção de “personal grátis”] — 2026-12-26
 
 ### Adicionado
