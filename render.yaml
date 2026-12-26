@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: krateus-fit
+    runtime: docker
+    plan: starter
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: KRATEUS_RANK_SECRET
+        generateValue: true
+      - key: DATA_DIR
+        value: /data
+    disk:
+      name: krateus-data
+      mountPath: /data
+      sizeGB: 1

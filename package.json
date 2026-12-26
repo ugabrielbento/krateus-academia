@@ -1,17 +1,26 @@
-{
+﻿{
   "name": "crateus-academia",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "KRATEUS FIT / Crateús Academia — linha de base offline, auditoria de catálogo e pipeline de mídia 2D",
+  "description": "KRATEUS FIT / Crateús Academia - linha de base offline, auditoria de catálogo e pipeline de mídia 2D",
+  "engines": {
+    "node": ">=22.5.0"
+  },
   "scripts": {
     "audit": "node scripts/audit.mjs",
     "extract": "node scripts/extract-media.mjs",
     "build": "node scripts/build.mjs",
     "test": "node scripts/run-tests.mjs",
-    "docs:report": "node scripts/report.mjs"
+    "docs:report": "node scripts/report.mjs",
+    "build:v21": "node scripts/build-v21.mjs",
+    "deploy:prepare": "node scripts/prepare-deploy.mjs",
+    "rank-server": "node scripts/rank-server.mjs",
+    "start": "node scripts/rank-server.mjs",
+    "test:v21": "node tests/engine-v21.test.mjs && node tests/rank-api.test.mjs && node tests/e2e-v21.mjs && node tests/profile-ranking.mjs"
   },
   "devDependencies": {
-    "playwright-core": "^1.58.0"
+    "playwright-core": "^1.58.0",
+    "pngjs": "^7.0.0"
   }
 }

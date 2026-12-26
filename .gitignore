@@ -10,6 +10,9 @@ node_modules/
 .env.*
 *.key
 *.pem
+# Banco/segredo do servidor local de ranking (perfis e sessões)
+data/krateus-rank.sqlite*
+data/rank-server.secret
 
 # Fontes e builds com mídia embutida: não redistribuir sem licença documentada
 sources/original/*.html
@@ -30,3 +33,6 @@ reports/**/*.gif
 # Mantém metadados e instruções versionados
 !sources/original/README.md
 !assets/README.md
+
+# Pacotes gerados para hospedagem
+deploy/

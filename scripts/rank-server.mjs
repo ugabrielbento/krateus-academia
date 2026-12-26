@@ -1,0 +1,249 @@
+// KRATEUS FIT v21 — API local de perfil, ranking e títulos (sem dependências externas).
+// Uso: node scripts/rank-server.mjs  ->  http://127.0.0.1:8770/
+// Segurança: CPF nunca é gravado nem devolvido; guarda-se HMAC-SHA256 com segredo do servidor.
+// Senhas usam scrypt + salt; sessões usam token aleatório (somente hash no banco).
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import vm from 'node:vm';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
+
+const ROOT_DEFAULT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DECAY_PER_DAY = 20;
+const MAX_BODY = 20 * 1024;
+const MAX_XP = 10_000_000;
+
+const localDateStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const parseDay = s => { const [y, m, d] = String(s).split('-').map(Number); return Date.UTC(y, m - 1, d); };
+const diffDays = (from, to) => Math.round((parseDay(to) - parseDay(from)) / 86400000);
+const todayFrom = provider => {
+  const value = typeof provider === 'function' ? provider() : localDateStr(new Date());
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? String(value) : localDateStr(new Date());
+};
+const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
+const cleanName = raw => String(raw ?? '').trim().replace(/\s+/g, ' ');
+const validName = raw => {
+  const v = cleanName(raw);
+  return v.length >= 2 && v.length <= 40 && /^[\p{L}][\p{L}\s'.-]*$/u.test(v) ? v : null;
+};
+const onlyDigits = v => String(v ?? '').replace(/\D/g, '');
+function isValidCpf(cpf) {
+  if (!/^\d{11}$/.test(cpf) || /^(\d)\1{10}$/.test(cpf)) return false;
+  const check = len => { let sum = 0; for (let i = 0; i < len; i++) sum += Number(cpf[i]) * (len + 1 - i); const r = (sum * 10) % 11; return r === 10 ? 0 : r; };
+  return check(9) === Number(cpf[9]) && check(10) === Number(cpf[10]);
+}
+
+function loadTitles(rootDir) {
+  const file = path.join(rootDir, 'src/v21/titles.js');
+  const ctx = { globalThis: {} };
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), ctx, { filename: 'titles.js' });
+  const ns = ctx.globalThis.KrateusTitles;
+  if (!ns || !Array.isArray(ns.TITLES)) throw new Error('Catálogo de títulos inválido.');
+  return ns;
+}
+
+function readSecret(rootDir, explicit, dataDir = null) {
+  if (explicit) return String(explicit);
+  if (process.env.KRATEUS_RANK_SECRET) return String(process.env.KRATEUS_RANK_SECRET);
+  const file = path.join(dataDir || process.env.DATA_DIR || path.join(rootDir, 'data'), 'rank-server.secret');
+  try { const existing = fs.readFileSync(file, 'utf8').trim(); if (existing.length >= 32) return existing; } catch { /* cria abaixo */ }
+  const generated = crypto.randomBytes(32).toString('hex');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, generated, { encoding: 'utf8', mode: 0o600 });
+  return generated;
+}
+
+function hashPassword(password, salt) {
+  return crypto.scryptSync(String(password), salt, 64).toString('hex');
+}
+
+export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath = null, secret = null, dateProvider = null, rootDir = ROOT_DEFAULT, dataDir = null } = {}) {
+  const root = path.resolve(rootDir);
+  const dataDirectory = dataDir || process.env.DATA_DIR || path.join(root, 'data');
+  const titles = loadTitles(root);
+  const secretKey = readSecret(root, secret, dataDirectory);
+  const cpfHash = cpf => crypto.createHmac('sha256', secretKey).update('cpf:' + cpf).digest('hex');
+  const dbFile = dbPath || process.env.KRATEUS_DB_PATH || path.join(dataDirectory, 'krateus-rank.sqlite');
+  if (dbFile !== ':memory:') fs.mkdirSync(path.dirname(dbFile), { recursive: true });
+  const db = new DatabaseSync(dbFile);
+  db.exec(`CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cpf_hash TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    surname TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    password_salt TEXT NOT NULL,
+    token_hash TEXT,
+    xp INTEGER NOT NULL DEFAULT 0,
+    rank_score INTEGER NOT NULL DEFAULT 0,
+    streak INTEGER NOT NULL DEFAULT 0,
+    equipped_title TEXT,
+    last_active_date TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  )`);
+  const q = {
+    byCpf: db.prepare('SELECT * FROM users WHERE cpf_hash = ?'),
+    byToken: db.prepare('SELECT * FROM users WHERE token_hash = ?'),
+    byId: db.prepare('SELECT * FROM users WHERE id = ?'),
+    all: db.prepare('SELECT * FROM users'),
+    insert: db.prepare(`INSERT INTO users (cpf_hash, name, surname, password_hash, password_salt, token_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
+    token: db.prepare('UPDATE users SET token_hash = ?, updated_at = ? WHERE id = ?'),
+    sync: db.prepare('UPDATE users SET name = ?, surname = ?, xp = ?, rank_score = ?, streak = ?, equipped_title = ?, last_active_date = ?, updated_at = ? WHERE id = ?'),
+    reset: db.prepare('UPDATE users SET name = ?, surname = ?, xp = 0, rank_score = 0, streak = 0, equipped_title = NULL, last_active_date = NULL, updated_at = ? WHERE id = ?'),
+  };
+
+  function effective(user, today) {
+    let missed = 0;
+    if (user.last_active_date) missed = Math.max(0, diffDays(user.last_active_date, today) - 1);
+    const decayed = Math.max(0, Number(user.rank_score || 0) - missed * DECAY_PER_DAY);
+    return { score: decayed, missedDays: missed };
+  }
+  function sortedRanking(today, meId = null) {
+    return q.all.all().map(user => {
+      const eff = effective(user, today);
+      const title = user.equipped_title ? titles.titleById(user.equipped_title) : null;
+      return { user, score: eff.score, missedDays: eff.missedDays, title };
+    }).sort((a, b) => b.score - a.score || b.user.xp - a.user.xp || b.user.streak - a.user.streak || a.user.id - b.user.id)
+      .map((row, i) => ({ ...row, rank: i + 1, me: meId != null && row.user.id === meId }));
+  }
+  function publicProfile(user, today, ranked = null) {
+    const rows = ranked || sortedRanking(today, user.id);
+    const mine = rows.find(r => r.user.id === user.id) || { rank: null, score: effective(user, today).score };
+    return {
+      name: user.name, surname: user.surname, xp: user.xp, streak: user.streak,
+      rank: mine.rank, score: mine.score,
+      equippedTitle: user.equipped_title || null,
+      titleLabel: mine.title ? mine.title.name : null, titleTier: mine.title ? mine.title.tier : null,
+      titleCount: titles.unlockedTitles(user.xp).length,
+      lastActiveDate: user.last_active_date || null,
+    };
+  }
+  function bearer(req) { const h = String(req.headers.authorization || ''); const m = /^Bearer\s+([a-f0-9]{32,128})$/i.exec(h); return m ? m[1] : null; }
+  function authUser(req) {
+    const token = bearer(req); if (!token) return null;
+    return q.byToken.get(sha256(token)) || null;
+  }
+  function issueToken(user) {
+    const token = crypto.randomBytes(32).toString('hex');
+    q.token.run(sha256(token), new Date().toISOString(), user.id);
+    return token;
+  }
+  function send(res, status, data, extra = {}) {
+    const body = JSON.stringify(data);
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...extra });
+    res.end(body);
+  }
+  function readJson(req) {
+    return new Promise((resolve, reject) => {
+      let size = 0; const chunks = [];
+      req.on('data', c => { size += c.length; if (size > MAX_BODY) { reject(Object.assign(new Error('Corpo grande demais.'), { status: 413 })); req.destroy(); } else chunks.push(c); });
+      req.on('end', () => { if (!chunks.length) return resolve({}); try { const obj = JSON.parse(Buffer.concat(chunks).toString('utf8')); resolve(obj && typeof obj === 'object' ? obj : {}); } catch { reject(Object.assign(new Error('JSON inválido.'), { status: 400 })); } });
+      req.on('error', reject);
+    });
+  }
+  function validateRegistration(body) {
+    const cpf = onlyDigits(body.cpf); if (!isValidCpf(cpf)) return { error: 'CPF inválido.' };
+    const name = validName(body.name); if (!name) return { error: 'Informe um nome válido (2 a 40 letras).' };
+    const surname = validName(body.surname); if (!surname) return { error: 'Informe um sobrenome válido (2 a 40 letras).' };
+    const password = String(body.password ?? ''); if (password.length < 6 || password.length > 128) return { error: 'A senha precisa ter entre 6 e 128 caracteres.' };
+    return { cpf, name, surname, password };
+  }
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url, 'http://localhost');
+      if (req.method === 'GET' && url.pathname === '/api/health') {
+        return send(res, 200, { ok: true, date: todayFrom(dateProvider), decayPerDay: DECAY_PER_DAY });
+      }
+      if (url.pathname === '/api/register' && req.method === 'POST') {
+        const body = await readJson(req); const v = validateRegistration(body); if (v.error) return send(res, 400, { error: v.error });
+        const hash = cpfHash(v.cpf);
+        if (q.byCpf.get(hash)) return send(res, 409, { error: 'Já existe uma conta com este CPF. Entre com CPF e senha.' });
+        const salt = crypto.randomBytes(16).toString('hex'); const now = new Date().toISOString();
+        const token = crypto.randomBytes(32).toString('hex');
+        const info = q.insert.run(hash, v.name, v.surname, hashPassword(v.password, salt), salt, sha256(token), now, now);
+        const user = q.byId.get(Number(info.lastInsertRowid));
+        return send(res, 201, { token, profile: publicProfile(user, todayFrom(dateProvider)) });
+      }
+      if (url.pathname === '/api/login' && req.method === 'POST') {
+        const body = await readJson(req); const cpf = onlyDigits(body.cpf); const password = String(body.password ?? '');
+        if (!isValidCpf(cpf) || !password) return send(res, 401, { error: 'CPF ou senha inválidos.' });
+        const user = q.byCpf.get(cpfHash(cpf));
+        const expected = user ? Buffer.from(user.password_hash, 'hex') : Buffer.alloc(64);
+        const actual = Buffer.from(hashPassword(password, user ? user.password_salt : '00000000000000000000000000000000'), 'hex');
+        if (!user || expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return send(res, 401, { error: 'CPF ou senha inválidos.' });
+        const token = issueToken(user);
+        return send(res, 200, { token, profile: publicProfile(user, todayFrom(dateProvider)) });
+      }
+      if (url.pathname === '/api/sync' && req.method === 'POST') {
+        const user = authUser(req); if (!user) return send(res, 401, { error: 'Sessão expirada. Entre novamente com CPF e senha.' });
+        const body = await readJson(req);
+        const name = validName(body.name); const surname = validName(body.surname);
+        if (!name || !surname) return send(res, 400, { error: 'Nome e sobrenome precisam ter de 2 a 40 letras.' });
+        const incomingXp = Number(body.xp); const incomingStreak = Number(body.streak);
+        if (!Number.isInteger(incomingXp) || incomingXp < 0 || incomingXp > MAX_XP) return send(res, 400, { error: 'XP inválido.' });
+        if (!Number.isInteger(incomingStreak) || incomingStreak < 0 || incomingStreak > 10000) return send(res, 400, { error: 'Ofensiva inválida.' });
+        const today = todayFrom(dateProvider);
+        // “Apagar histórico” zera o XP local; o servidor zera ranking, ofensiva e título para os títulos voltarem a ficar bloqueados.
+        if (body.reset === true) {
+          q.reset.run(name, surname, new Date().toISOString(), user.id);
+          const zeroed = q.byId.get(user.id);
+          return send(res, 200, { profile: publicProfile(zeroed, today) });
+        }
+        const nextXp = Math.max(Number(user.xp || 0), incomingXp);
+        let equipped = body.equippedTitle == null || body.equippedTitle === '' ? null : String(body.equippedTitle);
+        if (equipped) {
+          const title = titles.titleById(equipped);
+          if (!title || nextXp < title.xpMin) return send(res, 400, { error: 'Título ainda não desbloqueado.' });
+        }
+        let xp = Number(user.xp || 0), score = Number(user.rank_score || 0), last = user.last_active_date || null;
+        if (incomingXp > xp) {
+          if (last) score = Math.max(0, score - Math.max(0, diffDays(last, today) - 1) * DECAY_PER_DAY);
+          score += incomingXp - xp; xp = incomingXp; last = today;
+        }
+        q.sync.run(name, surname, xp, score, incomingStreak, equipped, last, new Date().toISOString(), user.id);
+        const updated = q.byId.get(user.id);
+        return send(res, 200, { profile: publicProfile(updated, today) });
+      }
+      if (url.pathname === '/api/ranking' && req.method === 'GET') {
+        const me = authUser(req); const today = todayFrom(dateProvider);
+        const rows = sortedRanking(today, me ? me.id : null);
+        const ranking = rows.slice(0, 50).map(r => ({ rank: r.rank, name: r.user.name, surname: r.user.surname, score: r.score, streak: r.user.streak, titleLabel: r.title ? r.title.name : null, titleTier: r.title ? r.title.tier : null, me: r.me }));
+        return send(res, 200, { date: today, decayPerDay: DECAY_PER_DAY, total: rows.length, ranking });
+      }
+      if (url.pathname.startsWith('/api/')) return send(res, 404, { error: 'Rota não encontrada.' });
+      if (req.method === 'GET' && url.pathname === '/favicon.ico') { res.writeHead(204); return res.end(); }
+      if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/dist/KRATEUS-FIT-v21.html')) {
+        const file = [path.join(root, 'dist/KRATEUS-FIT-v21.html'), path.join(root, 'index.html')].find(f => fs.existsSync(f));
+        if (!file) return send(res, 404, { error: 'Build ausente. Rode node scripts/build-v21.mjs.' });
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+        return fs.createReadStream(file).pipe(res);
+      }
+      return send(res, 404, { error: 'Não encontrado.' });
+    } catch (err) {
+      if (err?.status) return send(res, err.status, { error: err.message });
+      return send(res, 500, { error: 'Erro interno do servidor.' });
+    }
+  });
+
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, () => resolve()); });
+  const actualPort = server.address().port;
+  return {
+    server, port: actualPort, url: `http://${host}:${actualPort}/`, decayPerDay: DECAY_PER_DAY, dbPath: dbFile,
+    close: () => new Promise(resolve => { server.close(() => { try { db.close(); } catch { /* já fechado */ } resolve(); }); }),
+  };
+}
+
+const isMain = process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
+if (isMain) {
+  const port = Number(process.env.PORT || 8770);
+  const host = process.env.HOST || (process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1');
+  const dbPath = process.env.KRATEUS_DB_PATH || (process.env.DATA_DIR ? path.join(process.env.DATA_DIR, 'krateus-rank.sqlite') : null);
+  const inst = await startRankServer({ port, host, dbPath });
+  console.log(`KRATEUS FIT — servidor de perfil e ranking em ${inst.url}`);
+  console.log(`Abra ${inst.url} no navegador. API: /api/health, /api/register, /api/login, /api/sync, /api/ranking`);
+  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, async () => { try { await inst.close(); } finally { process.exit(0); } });
+}
