@@ -1,0 +1,118 @@
+{
+  "extractedAt": "2026-12-26T00:09:30.524Z",
+  "note": "Arquivos originais preservados byte a byte. Licença de redistribuição não documentada nas fontes recebidas.",
+  "exerciseCount": 4,
+  "fileCount": 6,
+  "allDecodeOk": true,
+  "allProbeOk": true,
+  "files": [
+    {
+      "id": "Dumbbell_Bicep_Curl",
+      "variant": "male",
+      "file": "assets/originals/gifs/Dumbbell_Bicep_Curl.male.gif",
+      "source": "v15 embutido (gifs[0])",
+      "bytes": 242640,
+      "sha256": "ffd7730b82d3a39152c39a08b60b94d65ee8ed1ef80d0ee583cc9ef8a90d6f80",
+      "ffprobe": {
+        "codec_name": "gif",
+        "width": 352,
+        "height": 352,
+        "avg_frame_rate": "5/1",
+        "nb_read_frames": "12"
+      },
+      "decodeOk": true,
+      "decodeError": "",
+      "probeOk": true
+    },
+    {
+      "id": "Triceps_Pushdown",
+      "variant": "male",
+      "file": "assets/originals/gifs/Triceps_Pushdown.male.gif",
+      "source": "v15 embutido (gifs[1])",
+      "bytes": 280524,
+      "sha256": "64ec2164c46c30897d85fcc789bb79abad65a3a8eb202ecb1a6a4249c51a6df9",
+      "ffprobe": {
+        "codec_name": "gif",
+        "width": 352,
+        "height": 352,
+        "avg_frame_rate": "5/1",
+        "nb_read_frames": "12"
+      },
+      "decodeOk": true,
+      "decodeError": "",
+      "probeOk": true
+    },
+    {
+      "id": "Dumbbell_Bicep_Curl",
+      "variant": "female",
+      "file": "assets/originals/gifs/Dumbbell_Bicep_Curl.female.gif",
+      "source": "v15 embutido (gifs[2])",
+      "bytes": 213637,
+      "sha256": "e8445ba2cbed2cba2013aa7157fef09e04343bf8f5e63826e07089b684e27d99",
+      "ffprobe": {
+        "codec_name": "gif",
+        "width": 352,
+        "height": 352,
+        "avg_frame_rate": "5/1",
+        "nb_read_frames": "12"
+      },
+      "decodeOk": true,
+      "decodeError": "",
+      "probeOk": true
+    },
+    {
+      "id": "Triceps_Pushdown",
+      "variant": "female",
+      "file": "assets/originals/gifs/Triceps_Pushdown.female.gif",
+      "source": "v15 embutido (gifs[3])",
+      "bytes": 337158,
+      "sha256": "58e158e4815960ed9857f6975a28fec06af31ad1520b1d6e6fe6c4976a28b35d",
+      "ffprobe": {
+        "codec_name": "gif",
+        "width": 352,
+        "height": 352,
+        "avg_frame_rate": "5/1",
+        "nb_read_frames": "12"
+      },
+      "decodeOk": true,
+      "decodeError": "",
+      "probeOk": true
+    },
+    {
+      "id": "Leg_Press",
+      "variant": "shared",
+      "file": "assets/originals/gifs/Leg_Press.gif",
+      "source": "v15 embutido (moreGifs[0])",
+      "bytes": 355568,
+      "sha256": "1be5689e23b941cbb5375a06a5b453084c6702ee869117ac83549de8ce8b38de",
+      "ffprobe": {
+        "codec_name": "gif",
+        "width": 352,
+        "height": 352,
+        "avg_frame_rate": "5/1",
+        "nb_read_frames": "12"
+      },
+      "decodeOk": true,
+      "decodeError": "",
+      "probeOk": true
+    },
+    {
+      "id": "Wide-Grip_Lat_Pulldown",
+      "variant": "shared",
+      "file": "assets/originals/gifs/Wide-Grip_Lat_Pulldown.gif",
+      "source": "v15 embutido (moreGifs[1])",
+      "bytes": 313609,
+      "sha256": "7fdb0981904c801fbf3bf951749bc0e0482a9e7078be1ba002edc74b4cfd1cf4",
+      "ffprobe": {
+        "codec_name": "gif",
+        "width": 352,
+        "height": 352,
+        "avg_frame_rate": "5/1",
+        "nb_read_frames": "12"
+      },
+      "decodeOk": true,
+      "decodeError": "",
+      "probeOk": true
+    }
+  ]
+}

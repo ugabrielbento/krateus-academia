@@ -1,0 +1,17 @@
+{
+  "browser": "Microsoft Edge",
+  "executable": "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+  "ranAt": "2026-12-26T00:11:05.654Z",
+  "results": [
+    {
+      "name": "edge-desktop",
+      "ok": true,
+      "durationMs": 10243
+    },
+    {
+      "name": "edge-mobile",
+      "ok": true,
+      "durationMs": 6062
+    }
+  ]
+}

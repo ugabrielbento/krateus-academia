@@ -1,0 +1,161 @@
+{
+  "generatedAt": "2026-12-26T00:09:30.739Z",
+  "counts": {
+    "csv": 897,
+    "v15Catalog": 897,
+    "sqliteExercises": 897,
+    "sqliteImageRows": 1746,
+    "sqliteExerciseIdsWithImageRows": 873,
+    "sqliteInstructionsEn": 3812,
+    "sqliteInstructionsPt": 3806,
+    "approvedAnimationExercises": 4,
+    "approvedAnimationFiles": 6,
+    "withoutAnyApprovedAnimation": 893
+  },
+  "csvAnimationStatus": {
+    "A produzir": 883,
+    "A produzir em 2D": 10,
+    "Disponível": 4
+  },
+  "mediaExtraction": {
+    "exerciseCount": 4,
+    "fileCount": 6,
+    "allDecodeOk": true,
+    "allProbeOk": true,
+    "files": [
+      {
+        "id": "Dumbbell_Bicep_Curl",
+        "variant": "male",
+        "file": "Dumbbell_Bicep_Curl.male.gif",
+        "bytes": 242640,
+        "sha256": "ffd7730b82d3a39152c39a08b60b94d65ee8ed1ef80d0ee583cc9ef8a90d6f80",
+        "width": 352,
+        "height": 352,
+        "frames": 12,
+        "decodeOk": true
+      },
+      {
+        "id": "Triceps_Pushdown",
+        "variant": "male",
+        "file": "Triceps_Pushdown.male.gif",
+        "bytes": 280524,
+        "sha256": "64ec2164c46c30897d85fcc789bb79abad65a3a8eb202ecb1a6a4249c51a6df9",
+        "width": 352,
+        "height": 352,
+        "frames": 12,
+        "decodeOk": true
+      },
+      {
+        "id": "Dumbbell_Bicep_Curl",
+        "variant": "female",
+        "file": "Dumbbell_Bicep_Curl.female.gif",
+        "bytes": 213637,
+        "sha256": "e8445ba2cbed2cba2013aa7157fef09e04343bf8f5e63826e07089b684e27d99",
+        "width": 352,
+        "height": 352,
+        "frames": 12,
+        "decodeOk": true
+      },
+      {
+        "id": "Triceps_Pushdown",
+        "variant": "female",
+        "file": "Triceps_Pushdown.female.gif",
+        "bytes": 337158,
+        "sha256": "58e158e4815960ed9857f6975a28fec06af31ad1520b1d6e6fe6c4976a28b35d",
+        "width": 352,
+        "height": 352,
+        "frames": 12,
+        "decodeOk": true
+      },
+      {
+        "id": "Leg_Press",
+        "variant": "shared",
+        "file": "Leg_Press.gif",
+        "bytes": 355568,
+        "sha256": "1be5689e23b941cbb5375a06a5b453084c6702ee869117ac83549de8ce8b38de",
+        "width": 352,
+        "height": 352,
+        "frames": 12,
+        "decodeOk": true
+      },
+      {
+        "id": "Wide-Grip_Lat_Pulldown",
+        "variant": "shared",
+        "file": "Wide-Grip_Lat_Pulldown.gif",
+        "bytes": 313609,
+        "sha256": "7fdb0981904c801fbf3bf951749bc0e0482a9e7078be1ba002edc74b4cfd1cf4",
+        "width": 352,
+        "height": 352,
+        "frames": 12,
+        "decodeOk": true
+      }
+    ]
+  },
+  "sqliteAlerts": [
+    {
+      "motivo": "Imagem repetida",
+      "n": 38
+    },
+    {
+      "motivo": "Sem imagens",
+      "n": 24
+    },
+    {
+      "motivo": "Sem instruções",
+      "n": 2
+    }
+  ],
+  "missingImageIds": [
+    "Aqua_Jogging",
+    "Assault_Runner",
+    "Burpees",
+    "Butt_Kicks",
+    "Fan_Bike",
+    "High_Knees",
+    "Hiking",
+    "Hill_Sprints",
+    "Jumping_Jacks",
+    "Kettlebell_Halo",
+    "Kettlebell_Halo_With_Overhead_Extension",
+    "Kettlebell_Overhead_Triceps_Extension",
+    "Kickboard_Swimming",
+    "Rowing_On_Water",
+    "Rucking",
+    "Running_Outdoor",
+    "Shadow_Boxing",
+    "Shuttle_Runs",
+    "Sprints",
+    "Swimming_Backstroke",
+    "Swimming_Breaststroke",
+    "Swimming_Butterfly",
+    "Swimming_Freestyle",
+    "Walking_Outdoor"
+  ],
+  "missingPtInstructionIds": [],
+  "licenseFindings": {
+    "sqliteSource": {
+      "url": "https://github.com/yuhonas/free-exercise-db/tree/a304abf2afcf2d2e89db658431f2a1ae52b5ebf1",
+      "licenca": "This is free and unencumbered software released into the public domain.\n\nAnyone is free to copy, modify, publish, use, compile, sell, or\ndistribute this software, either in source code form or as a compiled\nbinary, for any purpose, commercial or non-commercial, and by any\nmeans.\n\nIn jurisdictions that recognize copyright laws, the author or authors\nof this software dedicate any and all copyright interest in the\nsoftware to the public domain. We make this dedication for the benefit\nof the public at large and to the detriment of our heirs and\nsuccessors. We intend this dedication to be an overt act of\nrelinquishment in perpetuity of all present and future rights to this\nsoftware under copyright law.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\nIN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR\nOTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,\nARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR\nOTHER DEALINGS IN THE SOFTWARE.\n\nFor more information, please refer to <https://unlicense.org>\n"
+    },
+    "imageLicenseStatus": "NÃO CONFIRMADA: o README do upstream free-exercise-db declara que a licença Unlicense cobre os dados JSON, mas não presume que as imagens sejam de domínio público.",
+    "externalGifDatasetRejected": "hasaneyldrm/exercises-dataset: mídia © Gym visual, com termos próprios; não incorporada.",
+    "approvedOriginals": "Origem/licença não documentadas nas fontes recebidas; preservadas apenas localmente."
+  },
+  "integrity": {
+    "ok": true,
+    "problemCount": 0,
+    "problems": []
+  },
+  "catalogGaps": [
+    {
+      "kind": "instrucoes-en.ausente",
+      "id": "Iron_Cross",
+      "detail": "Sem instruções em inglês no SQLite; não há fonte para traduzir sem inventar"
+    },
+    {
+      "kind": "instrucoes-en.ausente",
+      "id": "Side_Jackknife",
+      "detail": "Sem instruções em inglês no SQLite; não há fonte para traduzir sem inventar"
+    }
+  ]
+}

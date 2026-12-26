@@ -1,0 +1,20 @@
+{
+  "builtAt": "2026-12-26T00:09:29.439Z",
+  "source": "sources/original/KRATEUS-FIT-v15.html",
+  "sourceSha256": "4bdc5764e6567ac2ee4be03728234204d7b81d87de14f915c3240c78dd8cf031",
+  "output": "dist/KRATEUS-FIT-v15.1.html",
+  "outputBytes": 12419412,
+  "outputSha256": "d9d05e31cced29ac3fc41011220bef6b8179c80cc61a1434994bb48d39164f77",
+  "patches": [
+    "titulo-v15.1",
+    "migracao-aditiva-kfsetsV8",
+    "inicio-do-plano-inferido",
+    "sequencia-ignora-dias-antes-do-plano",
+    "falta-so-apos-inicio-do-plano",
+    "marcar-dia-define-inicio",
+    "iniciar-descanso-define-inicio",
+    "salvar-serie-define-inicio",
+    "previa-acessivel-por-foco"
+  ],
+  "note": "Distribuição local. Não redistribuir mídia embutida sem licença documentada."
+}

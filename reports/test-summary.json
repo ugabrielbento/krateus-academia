@@ -1,0 +1,43 @@
+{
+  "ranAt": "2026-12-26T00:11:05.693Z",
+  "durationMs": 96529,
+  "ok": true,
+  "results": [
+    {
+      "name": "build",
+      "ok": true,
+      "exitCode": 0,
+      "durationMs": 415
+    },
+    {
+      "name": "extract-media",
+      "ok": true,
+      "exitCode": 0,
+      "durationMs": 967
+    },
+    {
+      "name": "audit-897",
+      "ok": true,
+      "exitCode": 0,
+      "durationMs": 222
+    },
+    {
+      "name": "unit",
+      "ok": true,
+      "exitCode": 0,
+      "durationMs": 338
+    },
+    {
+      "name": "e2e-chrome",
+      "ok": true,
+      "exitCode": 0,
+      "durationMs": 77126
+    },
+    {
+      "name": "cross-browser-edge",
+      "ok": true,
+      "exitCode": 0,
+      "durationMs": 17460
+    }
+  ]
+}

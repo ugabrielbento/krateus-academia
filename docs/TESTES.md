@@ -1,0 +1,73 @@
+# Testes e revisão
+
+## Ambiente
+
+- Windows, Chrome **159.0.8154.113**, Microsoft Edge **159.0.4402.78**.
+- Playwright Core (devDependency `^1.58.0` instalada; apenas `playwright-core`) usando os navegadores já instalados.
+- Node `v26.13.1`; `node:sqlite` built-in; ffmpeg/ffprobe 9.1 instalados.
+- Telas testadas: desktop 1280×900/1440×1000; viewport móvel 390×844.
+- Suíte completa executada em 25/12/2026; evidência agregada em `reports/test-summary.json`.
+
+## Resultado da última suíte (`node scripts/run-tests.mjs`)
+
+**SUÍTE OK em 96,5 s** — 6 etapas passaram.
+
+| Etapa | Resultado | Evidência |
+|---|---|---|
+| `build` (9 patches, hash da v15 conferido) | PASS (0,4 s) | `reports/build.json` |
+| `extract-media` (6 GIFs) | PASS; 6/6 decodificam, 352×352, 12 quadros | `reports/media-original.json` |
+| `audit-897` | PASS; integridade ok, 0 divergências; 2 lacunas de instrução | `reports/auditoria-897.json` |
+| `unit` (`node --test tests/unit.test.mjs`) | PASS 5/5 | saída da suíte |
+| `e2e-chrome` (`tests/e2e.mjs`) | PASS 9/9 | `reports/e2e.json`, `reports/shots/` |
+| `cross-browser-edge` (`tests/cross-browser.mjs`) | PASS 2/2 | `reports/cross-browser.json`, `reports/shots/edge-*.png` |
+
+### Casos unitários (5)
+
+1. Build v15.1 presente, hash de saída confere, patches críticos aplicados e código antigo de falta removido.
+2. Auditoria 897: contagens, status, lacunas e alertas.
+3. CSV de controle: 897 linhas, IDs únicos, 4 disponíveis com arquivo/hash reais e 893 pendentes.
+4. Mídia original: 6 GIFs 352×352, 12 quadros, decodificação/probe OK, hashes.
+5. Rascunho Blender: 12 PNGs, `.blend`, GIF e relatório MCP com hashes/versões.
+
+### Casos E2E Chrome (9)
+
+1. **Smoke offline desktop**: título v15.1, ausência de recursos HTTP, console/página sem erros, WebGL ativo/não perdido, mini 3D e diálogo ampliado abrindo, zoom e vista costas; `desktop-home.png`, `desktop-3d-dialog.png`.
+2. **Calendário novo**: em 25/12/2026, nenhum dia vermelho de falta; dia 2 previsto azul, dia 25 previsto; marcar hoje como treinado → verde, `startedOn=2026-12-25`, schema 9, dias anteriores continuam azuis.
+3. **Calendário legado**: estado sem `startedOn` com dia 09/12 concluído infere início; dias 11,14,16,18,21,23 previstos passados ficam vermelhos; dias antes do dia 9 e hoje não; dia 9 verde.
+4. **Descanso**: inicia perto de 01:00, +15 s soma exatamente 15.000 ms em `state.end` e reflete na saída, persiste `startedOn`/`rests[0]`, fechar reduz para 2/3 e não cria faltas passadas.
+5. **Treino completo**: sexta (Pernas e costas) mostra GIF 352×352; 6 séries com 40 kg × 12; troca para Puxada na polia após a 3ª; XP `60 XP`; celebração; histórico contém os dois exercícios e as cargas; calendário marca dia 25; recarga mantém estado/histórico.
+6. **Modelos**: segunda 14/12 (Bíceps e tríceps) usa GIF masculino; trocar para Feminino muda o data URI do GIF (ambos 352×352), persiste após recarga.
+7. **IMC**: 75,5 kg / 175 cm → `24,65`, “Faixa adequada”; histórico com `75,5 kg` e `IMC 24,65`; link ABESO; entrada inválida mostra erro e não adiciona registro; recarga mantém histórico.
+8. **Biblioteca**: `897 de 897`, 20 itens, página `1 / 45`; busca “Rosca com halteres” reduz a lista e encontra o card; animação inline carrega GIF 352×352; filtro Músculo=Bíceps reduz sem zerar; “Próxima” vai para `2 / 45`; busca inexistente mostra “Nenhum resultado” e `0 / 0`; limpar filtros restaura 897.
+9. **Mobile 390×844**: sem overflow horizontal no treino, calendário dentro de 390 px, biblioteca sem overflow, console sem erros.
+
+### Edge (2)
+
+- **edge-desktop** (1440×1000, offline): título, modal, WebGL ativo e sem erro, sem overflow, biblioteca 897, calendário abre, sem recursos externos, sem erros; captura `edge-home.png`.
+- **edge-mobile** (390×844, offline): mesmo fluxo sem overflow; captura `edge-mobile-home.png`.
+
+## Capturas de revisão visual (`node tests/screenshots.mjs`)
+
+Geradas capturas sem relógio falso, offline: `reports/shots/desktop-home.png`, `calendar.png`, `library.png`, `imc.png`, `mobile-home.png`, `mobile-calendar.png`, `mobile-library.png`, além das capturas de Edge e do 3D. Todas foram inspecionadas pelo menos uma vez. Observações:
+
+- Layout escuro/identidade laranja preservados; no desktop o conteúdo fica em coluna central ~500 px; no móvel ocupa a largura com margens.
+- Barra inferior fixa (`#dock`) sobrepõe conteúdo durante a rolagem, mas `main` tem `padding-bottom: 105px`; comportamento preservado da v15.
+- Calendário novo: dias previstos azuis, descanso branco, nenhum vermelho artificial; dia atual com contorno laranja.
+- Biblioteca: busca, filtros e cartões legíveis; apenas 4 exercícios exibem “Animação”.
+- IMC: resultado e histórico claros, aviso de limitações e links ABESO/MS visíveis.
+- Home mobile: 3D e GIF lado a lado permanecem legíveis em 390 px.
+
+## Revisão específica de mídia
+
+- 6/6 GIFs originais: ffprobe + ffmpeg sem erros; folha de contato conferida (`reports/gifs-contact.png`, fora do Git).
+- Rascunho Grease Pencil: 12 frames 352×352; folhas `reports/arm-circles-draft-12.png` e `arm-circles-draft-strip.png` conferidas; loop visualmente contínuo.
+- GIF do rascunho validado por ffprobe: 12 quadros, 352×352, `avg_frame_rate 25/2`.
+
+## Não testado / limitações honestas
+
+- Não testado em Firefox ou Safari, nem em aparelhos físicos (apenas viewport móvel em Chromium).
+- Som não foi ouvido em teste automatizado (o teste desmarca “Som” para evitar bloqueio de áudio headless); o código de áudio foi preservado sem alterações.
+- Rotação 360° por arraste, clique em músculo, isolamento e foco muscular no 3D não têm testes E2E dedicados; foram preservados e a renderização/zoom/vista costas foram exercitados.
+- OpenPencil não foi testado porque o app desktop não estava conectado.
+- Não há teste humano de acessibilidade (leitores de tela, contraste em todos os temas) nem revisão profissional de anatomia/instruções.
+- Os 893 exercícios sem animação não têm GIF para testar; o rascunho Grease Pencil não está integrado.

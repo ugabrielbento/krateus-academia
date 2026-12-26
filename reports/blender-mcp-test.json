@@ -1,0 +1,60 @@
+{
+  "testedAt": "2026-12-25T23:55:00Z",
+  "mcpServer": {
+    "package": "mcp-for-blender (PyPI; formerly blender-mcp)",
+    "launch": "uvx --python 3.11 mcp-for-blender",
+    "transport": "stdio",
+    "blenderListener": "localhost:9876 (loopback only)",
+    "telemetryDisabled": true
+  },
+  "openCodeConfig": {
+    "file": "C:\\Users\\User\\.config\\opencode\\opencode.jsonc",
+    "serverName": "blender",
+    "backupCreated": true,
+    "note": "Configuração adicionada sem alterar as demais entradas; reinício completo do OpenCode pode ser necessário em outra sessão."
+  },
+  "addonStatus": {
+    "blenderVersion": "5.3.1",
+    "addonVersion": [2, 11],
+    "protocolVersion": 23,
+    "expectedProtocolVersion": 23,
+    "upToDate": true,
+    "source": "native",
+    "warning": null,
+    "telemetryConsent": false
+  },
+  "operations": [
+    {
+      "tool": "get_addon_status",
+      "result": "Handshake nativo concluído entre o servidor MCP e o addon no Blender 5.3.1."
+    },
+    {
+      "tool": "get_scene_info",
+      "result": "Cena inicial e cena de produção lidas com sucesso."
+    },
+    {
+      "tool": "execute_blender_code",
+      "result": "Script blender/arm_circles_draft.py executado no Blender GUI; criou objeto Grease Pencil v3, 5 camadas, 12 desenhos quadro a quadro, salvou o .blend e renderizou 12 PNGs 352x352 via câmera ortográfica EEVEE."
+    }
+  ],
+  "sceneAfterTest": {
+    "objects": ["Arm_Circles_Draft (GREASEPENCIL)", "GP_Ortho_Camera"],
+    "layers": ["Arms_Animation", "Legs_Neck", "Body_Fills", "Muscles", "Outlines"]
+  },
+  "greasePencil": {
+    "script": "blender/arm_circles_draft.py",
+    "blend": "blender/arm-circles-draft/arm-circles-draft.blend",
+    "framesDir": "blender/arm-circles-draft/frames",
+    "generatedFrames": 12,
+    "frameResolution": [352, 352],
+    "gif": "assets/generated/arm-circles/arm-circles-draft.gif",
+    "gifBytes": 37865,
+    "gifSha256": "413dc7fa91fa99fba403a6cad9c027081e07a4429770b76701b2beaac9ecd5c1",
+    "gifFrames": 12,
+    "gifAverageFrameRate": "25/2",
+    "visualReview": "Início, meio e fim inspecionados em folha de contato (12 quadros): figura humana estilizada cinza, ombros em vermelho, trapézio em laranja, fundo claro, loop contínuo; sem roupa ou detalhes íntimos. É um rascunho simplificado, não uma ilustração anatômica detalhada.",
+    "reviewStatus": "Rascunho técnico produzido e conferido visualmente; revisão profissional de arte/anatomia pendente.",
+    "integratedInApp": false,
+    "reasonNotIntegrated": "A qualidade é inferior aos GIFs originais aprovados e o escopo pede revisão profissional; não foi marcado como exercício concluído."
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "ranAt": "2026-12-26T00:10:48.199Z",
+  "appUrl": "file:///C:/Users/User/Documents/Projetos/Crate%C3%BAs%20Academia/dist/KRATEUS-FIT-v15.1.html",
+  "results": [
+    {
+      "name": "smoke: offline desktop, console limpo, recursos locais, WebGL/3D",
+      "ok": true,
+      "durationMs": 13630
+    },
+    {
+      "name": "calendário: sem faltas antes do início; marcar hoje inicia o plano",
+      "ok": true,
+      "durationMs": 7230
+    },
+    {
+      "name": "calendário: migração legada infere início e só marca faltas depois dele",
+      "ok": true,
+      "durationMs": 2334
+    },
+    {
+      "name": "descanso: inicia, +15 s, persiste início e fecha",
+      "ok": true,
+      "durationMs": 8498
+    },
+    {
+      "name": "treino: 6 séries, GIFs, XP 60, histórico, calendário marcado e recarga",
+      "ok": true,
+      "durationMs": 11932
+    },
+    {
+      "name": "modelos: trocar masculino/feminino troca o GIF e persiste",
+      "ok": true,
+      "durationMs": 9064
+    },
+    {
+      "name": "IMC: cálculo 75,5 kg / 1,75 m, histórico, inválido e recarga",
+      "ok": true,
+      "durationMs": 10599
+    },
+    {
+      "name": "biblioteca: 897 itens, busca, filtro, paginação e GIF inline",
+      "ok": true,
+      "durationMs": 7489
+    },
+    {
+      "name": "mobile 390x844: sem overflow, calendário e biblioteca abrem",
+      "ok": true,
+      "durationMs": 5370
+    }
+  ],
+  "passed": 9,
+  "failed": 0
+}

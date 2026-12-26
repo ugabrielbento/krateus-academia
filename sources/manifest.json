@@ -1,0 +1,22 @@
+﻿[
+    {
+        "file":  "KRATEUS-FIT-PT.sqlite",
+        "bytes":  4177920,
+        "sha256":  "46e362a04d40948705f02f857bdcaa03fc134ba0177ee95806b262cf31fb5795"
+    },
+    {
+        "file":  "KRATEUS-FIT-v15.html",
+        "bytes":  12418956,
+        "sha256":  "4bdc5764e6567ac2ee4be03728234204d7b81d87de14f915c3240c78dd8cf031"
+    },
+    {
+        "file":  "KRATEUS-FIT-v20-controle-897.csv",
+        "bytes":  104513,
+        "sha256":  "baf7e9f3eb2f295fa1d8ff7067b55b8eb3799407b5db95b8817430cf56164ca7"
+    },
+    {
+        "file":  "PROMPT-MESTRE.txt",
+        "bytes":  5976,
+        "sha256":  "d321bc070a7494ec504145f97363577bf216375d287eecd69a89ef72b9fb7e1b"
+    }
+]

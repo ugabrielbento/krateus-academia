@@ -1,0 +1,32 @@
+# Dependências e caches
+node_modules/
+.cache/
+*.log
+*.bak
+*.blend1
+
+# Credenciais e dados pessoais
+.env
+.env.*
+*.key
+*.pem
+
+# Fontes e builds com mídia embutida: não redistribuir sem licença documentada
+sources/original/*.html
+sources/original/backup/
+assets/originals/
+assets/generated/
+dist/
+blender/**/*.blend
+blender/**/*.mp4
+blender/**/frames/
+blender/**/*.gif
+
+# Capturas derivadas com mídia embutida (evidência fica apenas local)
+reports/**/*.png
+reports/**/*.jpg
+reports/**/*.gif
+
+# Mantém metadados e instruções versionados
+!sources/original/README.md
+!assets/README.md
