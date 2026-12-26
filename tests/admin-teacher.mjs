@@ -16,7 +16,7 @@ const srv = await startRankServer({
   dateProvider: () => '2026-12-09', adminLogin: 'admin', adminPassword: 'adminpass', adminName: 'Administrador', adminSurname: 'Krateus',
 });
 const browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
-let adminCtx = null, candCtx = null, ok = false;
+let adminCtx = null, candCtx = null, extraAdminCtx = null, extraTeacherCtx = null, ok = false;
 const allErrors = [];
 async function fresh() {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, locale: 'pt-BR' });
@@ -97,12 +97,42 @@ try {
   assert.equal(await cp.locator('#navAdmin').isHidden(), true);
   assert.match(await cp.locator('#teacherName').innerText(), /Carlos Mendes/);
   await cp.screenshot({ path: path.join(outDir, 'professor-promovido-pelo-admin.png') });
+
+  // 5) Navegador NOVO, sem conta local: login staff admin e login CPF do professor funcionam pelo servidor
+  const fa = await fresh(); extraAdminCtx = fa.ctx; const fap = fa.page;
+  assert.equal(await fap.locator('#loginForm').isVisible(), true, 'navegador novo abre no login');
+  assert.equal(await fap.locator('#loginAccountHint').innerText(), '', 'sem conta local ainda');
+  await fap.locator('#loginId').fill('admin'); await fap.locator('#loginPass').fill('adminpass');
+  const tp = fap.locator('.toggle-pass[data-toggle-pass="loginPass"]');
+  await tp.click();
+  assert.equal(await fap.locator('#loginPass').getAttribute('type'), 'text', 'botão Mostrar revela a senha digitada');
+  assert.equal(await tp.innerText(), 'Ocultar'); assert.equal(await tp.getAttribute('aria-pressed'), 'true');
+  await tp.click();
+  assert.equal(await fap.locator('#loginPass').getAttribute('type'), 'password'); assert.equal(await tp.innerText(), 'Mostrar');
+  await fap.locator('#loginForm button[type=submit]').click();
+  await fap.locator('#adminView').waitFor({ state: 'visible' });
+  st = await fap.evaluate(() => window.KrateusApp.getState());
+  assert.equal(st.auth.account.role, 'admin', 'login admin em navegador novo cria a conta local staff');
+  assert.equal(st.auth.account.login, 'admin'); assert.equal(st.auth.account.name, 'Administrador'); assert.match(st.online.token, /^[a-f0-9]{64}$/);
+  await fap.locator('#adminUserList').waitFor({ state: 'visible' });
+  assert.match(await fap.locator('#adminUserList').innerText(), /Carlos Mendes/);
+
+  const ft = await fresh(); extraTeacherCtx = ft.ctx; const ftp = ft.page;
+  await ftp.locator('#loginId').fill('111.444.777-35'); await ftp.locator('#loginPass').fill('segredo1');
+  await ftp.locator('#loginForm button[type=submit]').click();
+  await ftp.locator('#teacherView').waitFor({ state: 'visible' });
+  st = await ftp.evaluate(() => window.KrateusApp.getState());
+  assert.equal(st.auth.account.role, 'teacher', 'login CPF em navegador novo recupera o papel de professor do servidor');
+  assert.equal(st.auth.account.loginType, 'cpf'); assert.match(st.auth.account.loginHash, /^sha256:/);
+  assert.match(await ftp.locator('#teacherName').innerText(), /Carlos Mendes/);
   assert.deepEqual(allErrors, [], 'console/página sem erros: ' + allErrors.join(' | '));
   ok = true;
   console.log('Admin/professor E2E: 1/1 OK (login primeiro, sem autodeclaração, staff admin promove aluno a professor e papel chega no login)');
 } finally {
   await adminCtx?.close().catch(() => {});
   await candCtx?.close().catch(() => {});
+  await extraAdminCtx?.close().catch(() => {});
+  await extraTeacherCtx?.close().catch(() => {});
   await browser.close().catch(() => {});
   await srv.close();
   fs.rmSync(tmp, { recursive: true, force: true });

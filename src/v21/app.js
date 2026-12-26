@@ -287,6 +287,21 @@
   }
 
   // ---------------- Login, cadastro e onboarding ----------------
+  function resetPasswordToggles() {
+    for (const btn of $$('.toggle-pass')) {
+      const input = $('#' + btn.dataset.togglePass); if (input) input.type = 'password';
+      btn.textContent = 'Mostrar'; btn.setAttribute('aria-pressed', 'false'); btn.setAttribute('aria-label', 'Mostrar senha');
+    }
+  }
+  function togglePassword(btn) {
+    const input = $('#' + btn.dataset.togglePass); if (!input) return;
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    btn.textContent = show ? 'Ocultar' : 'Mostrar';
+    btn.setAttribute('aria-pressed', String(show));
+    btn.setAttribute('aria-label', show ? 'Ocultar senha' : 'Mostrar senha');
+    input.focus();
+  }
   function renderAuth() {
     const hasAccount = Boolean(state.auth.account);
     const mode = hasAccount ? 'login' : (ui.authMode === 'signup' ? 'signup' : 'login');
@@ -305,6 +320,7 @@
     $('#signupError').textContent = '';
     const hint = $('#loginAccountHint');
     if (hint) hint.textContent = hasAccount ? `Conta neste dispositivo: ${accountPublicLabel(state.auth.account)}` : '';
+    resetPasswordToggles();
     renderPublicTeachers();
   }
   function syncOnboardingGoalVisibility() {
@@ -371,12 +387,36 @@
   async function handleLogin(e) {
     e.preventDefault();
     const err = $('#loginError'); err.textContent = '';
-    const acc = state.auth.account;
-    if (!acc) { err.textContent = 'CPF, usuário, e-mail ou senha inválidos.'; return; }
     const id = normalizeLogin($('#loginId').value); if (id.error) { err.textContent = 'CPF, usuário, e-mail ou senha inválidos.'; return; }
     const pass = $('#loginPass').value; if (!pass) { err.textContent = 'Informe sua senha.'; return; }
+    const acc = state.auth.account;
     const btn = $('#loginForm button[type=submit]'); if (btn) btn.disabled = true;
     try {
+      // Navegador sem conta local: valida no servidor (CPF ou conta staff/admin) e cria a conta local a partir do perfil.
+      if (!acc) {
+        if (!API_AVAILABLE) { err.textContent = 'CPF, usuário, e-mail ou senha inválidos.'; return; }
+        let serverRes = null;
+        if (id.type === 'cpf') { const r = await apiRequest('/api/login', { method: 'POST', body: { cpf: id.login, password: pass } }); if (r.ok && r.token) serverRes = r; }
+        if (!serverRes) { const r = await apiRequest('/api/admin/login', { method: 'POST', body: { login: id.login, password: pass } }); if (r.ok && r.token) serverRes = r; }
+        if (!serverRes) { err.textContent = 'CPF, usuário, e-mail ou senha inválidos.'; return; }
+        const salt = randomSalt(); const passwordHash = await hashPassword(pass, salt); const isCpf = id.type === 'cpf';
+        const loginHash = isCpf ? await hashPassword('cpf:' + id.login, salt) : null;
+        if (!passwordHash || (isCpf && !loginHash)) { err.textContent = 'Não foi possível proteger a senha neste navegador. Use Chrome ou Edge atualizado.'; return; }
+        const prof = serverRes.profile || {}; const role = ['student', 'teacher', 'admin'].includes(prof.role) ? prof.role : 'student';
+        state.auth.account = {
+          login: isCpf ? null : id.login, loginType: id.type, loginHash, name: cleanName(prof.name) || id.login, surname: cleanName(prof.surname) || '',
+          salt, passwordHash, createdAt: new Date().toISOString(), role,
+        };
+        state.auth.signedIn = true; state.auth.legacy = false;
+        state.auth.onboarded = role === 'admin' || role === 'teacher';
+        if (state.auth.onboarded) state.profile = { gender: 'male', goal: role === 'admin' ? 'admin' : 'teacher', goalLabel: role === 'admin' ? 'Administrador(a)' : 'Professor(a)', level: 'intermediate', equipment: 'academy' };
+        state.online = freshOnline(); state.ranking = []; state.equippedTitle = null;
+        setOnlineToken(serverRes.token); applyOnlineProfile(prof);
+        if (state.auth.account.role === 'admin') state.auth.onboarded = true;
+        save(); e.target.reset();
+        if (state.auth.onboarded) goToHomeAfterAuth(); else { ui.authMode = 'login'; renderOnboarding(); syncVisible(); }
+        return;
+      }
       const passwordHash = await hashPassword(pass, acc.salt);
       let loginOk = false;
       if (acc.loginType === 'cpf') {
@@ -1891,6 +1931,7 @@
     $('#signupForm').addEventListener('submit', handleSignup);
     $('#showSignupBtn').onclick = () => { if (state.auth.account) return; ui.authMode = 'signup'; renderAuth(); syncVisible(); $('#signupName')?.focus(); };
     $('#showLoginBtn').onclick = () => { ui.authMode = 'login'; renderAuth(); syncVisible(); $('#loginId')?.focus(); };
+    for (const btn of $$('.toggle-pass')) btn.onclick = () => togglePassword(btn);
     $('#onboardingForm').addEventListener('submit', handleOnboarding);
     $('#onboardingForm').addEventListener('change', e => { if (e.target.name === 'onboardGender') syncOnboardingGoalVisibility(); });
     $('#xpChip').onclick = openProgress;

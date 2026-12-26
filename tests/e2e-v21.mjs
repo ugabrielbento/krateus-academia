@@ -103,7 +103,13 @@ await test('conta local: cadastro com CPF, onboarding mulher/glúteos, plano sem
   assert.equal(await page.locator('#signupTeacher').count(), 0, 'cadastro não tem opção de autodeclarar professor');
   assert.equal(await page.locator('#showSignupBtn').isVisible(), true);
   assert.ok(!/recuper|esqueci/i.test(await page.locator('#authView').innerText()), 'sem recuperação de conta');
+  // mostrar/ocultar senha no login
   await page.locator('#loginId').fill('529.982.247-25'); await page.locator('#loginPass').fill('qualquer1');
+  const loginToggle = page.locator('.toggle-pass[data-toggle-pass="loginPass"]');
+  await loginToggle.click();
+  assert.equal(await page.locator('#loginPass').getAttribute('type'), 'text'); assert.equal(await loginToggle.innerText(), 'Ocultar'); assert.equal(await loginToggle.getAttribute('aria-pressed'), 'true'); assert.equal(await loginToggle.getAttribute('aria-label'), 'Ocultar senha');
+  await loginToggle.click();
+  assert.equal(await page.locator('#loginPass').getAttribute('type'), 'password'); assert.equal(await loginToggle.innerText(), 'Mostrar'); assert.equal(await loginToggle.getAttribute('aria-pressed'), 'false');
   await jsClick(page.locator('#loginForm button[type=submit]')); await page.waitForTimeout(80);
   assert.match(await page.locator('#loginError').innerText(), /inválidos/, 'sem conta, login responde genérico');
   assert.equal(await page.locator('#loginForm').isVisible(), true);
@@ -114,6 +120,8 @@ await test('conta local: cadastro com CPF, onboarding mulher/glúteos, plano sem
   assert.equal(await page.locator('#authTitle').innerText(), 'Criar sua conta');
   assert.equal(await page.locator('#showLoginBtn').isVisible(), true);
   assert.equal(await page.locator('#showSignupBtn').isHidden(), true);
+  assert.equal(await page.locator('#loginPass').getAttribute('type'), 'password', 'trocar de formulário volta a senha para oculta');
+  assert.equal(await page.locator('.toggle-pass[data-toggle-pass="signupPass"]').innerText(), 'Mostrar');
   assert.equal(await page.locator('#anatMale, #anatFemale, .anatomy-seg').count(), 0, 'seletor de anatomia removido do HTML');
   // validações de cadastro
   await page.locator('#signupName').fill('Maria'); await page.locator('#signupSurname').fill('Silva');
