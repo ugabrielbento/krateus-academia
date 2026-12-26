@@ -1,0 +1,844 @@
+// Testes E2E v21 — Chrome real (Playwright Core) no HTML offline.
+// Cobre tela inicial, calendário, hipertrofia, execução, séries, descanso, retomada, renovação,
+// plano, anatomia/câmera, IMC, biblioteca, legado, mobile e console limpo.
+import { chromium } from 'playwright-core';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { buildSeedState, loadData, addDays } from './helpers-v21.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const APP_URL = pathToFileURL(path.join(root, 'dist/KRATEUS-FIT-v21.html')).href;
+const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const { engine } = loadData();
+const CFG_M = { template: 'male', level: 'intermediate', equipment: 'academy', limitations: [], lowerEmphasis: false };
+const T = (y, m, d, h = 12) => new Date(y, m - 1, d, h, 0, 0);
+
+const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: ['--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
+const activeContexts = new Set();
+const results = [];
+
+async function test(name, fn) {
+  const started = Date.now(); const problems = [];
+  try {
+    await fn(problems);
+    results.push({ name, ok: true, durationMs: Date.now() - started });
+    console.log(`PASS ${name} (${Date.now() - started} ms)`);
+  } catch (error) {
+    results.push({ name, ok: false, error: error.stack || String(error), durationMs: Date.now() - started });
+    console.log(`FAIL ${name}: ${error.message}`);
+  } finally {
+    for (const ctx of [...activeContexts]) { activeContexts.delete(ctx); await ctx.close().catch(() => {}); }
+  }
+}
+
+async function openApp({ time = null, seed = null, rawSeed = null, fresh = false, viewport = { width: 1280, height: 1000 }, offline = true, hasTouch = false } = {}) {
+  const context = await browser.newContext({ viewport, locale: 'pt-BR', offline, hasTouch });
+  activeContexts.add(context);
+  const page = await context.newPage(); page.setDefaultTimeout(10000);
+  const errors = [];
+  page.on('console', msg => { if (msg.type() === 'error') errors.push(`console: ${msg.text()}`); });
+  page.on('pageerror', err => errors.push(`pageerror: ${err.message}`));
+  if (time) await page.clock.install({ time });
+  // Sem `fresh`, os testes existentes abrem já autenticados (seed com conta local e onboarding concluído).
+  if (!fresh) {
+    const seeded = rawSeed !== null ? JSON.stringify(rawSeed) : JSON.stringify(seed || buildSeedState({ engine, ...CFG_M }));
+    // Semeia apenas a primeira carga; recarregamentos no mesmo teste preservam o localStorage real do app.
+    await page.addInitScript(raw => {
+      try { if (!sessionStorage.getItem('__kf_seeded')) { localStorage.setItem('kfsetsV8', raw); sessionStorage.setItem('__kf_seeded', '1'); } } catch { /* origem sem storage */ }
+    }, seeded);
+  }
+  await page.goto(APP_URL, { waitUntil: 'load' });
+  await page.waitForTimeout(250);
+  return { context, page, errors };
+}
+async function finish({ context, errors }) {
+  activeContexts.delete(context); await context.close();
+  assert.deepEqual(errors, [], `Erros de console/página: ${errors.join(' | ')}`);
+}
+const stateOf = page => page.evaluate(() => window.KrateusApp.getState());
+const isRestOpen = page => page.locator('#restDialog').evaluate(el => el.open);
+// Cliques diretos no DOM para laços longos sob relógio falso (o Playwright às vezes espera frames de estabilidade
+// que o relógio falso congela). Os handlers, validações e eventos reais do app continuam sendo exercitados.
+const jsClick = locator => locator.evaluate(el => el.click());
+async function skipRestIfOpen(page) {
+  if (await isRestOpen(page)) { await jsClick(page.locator('#restSkip')); await page.waitForTimeout(45); return true; }
+  return false;
+}
+async function submitSet(page, load = '20', reps = '8') {
+  await page.locator('#load').fill(String(load)); await page.locator('#reps').fill(String(reps));
+  await jsClick(page.locator('#completeSetBtn')); await page.waitForTimeout(60);
+}
+async function completeSession(page, { load = '20', reps = '8' } = {}) {
+  let guard = 0;
+  while (guard++ < 70) {
+    if (await page.locator('#sessionDone').isVisible()) return guard;
+    if (await skipRestIfOpen(page)) continue;
+    if (await page.locator('#exerciseDoneNote').isVisible()) {
+      const next = page.locator('#nextExercise');
+      if (!(await next.isDisabled())) await jsClick(next);
+      await page.waitForTimeout(60); continue;
+    }
+    if (process.env.DEBUG_E2E) console.log('DEBUG', guard, JSON.stringify({ ex: await page.locator('#exCounter').innerText(), name: await page.locator('#nameEx').innerText(), set: await page.locator('#setCounter').innerText(), noteVisible: await page.locator('#exerciseDoneNote').isVisible(), formHidden: await page.locator('#setForm').isHidden(), btn: await page.locator('#completeSetBtn').innerText(), btnDisabled: await page.locator('#completeSetBtn').isDisabled() }));
+    await submitSet(page, load, reps);
+  }
+  throw new Error('completeSession: limite de iterações excedido');
+}
+async function calendarMap(page) {
+  return page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#calendarGrid .cal-day')].map(b => [b.dataset.date, b.className])));
+}
+
+// 0 — Conta local, cadastro rápido e plano semanal
+await test('conta local: cadastro com CPF, onboarding mulher/glúteos, plano semanal, início em dia selecionado, login e mobile', async () => {
+  const ctx = await openApp({ time: T(2026, 12, 9), fresh: true });
+  const { page, errors } = ctx;
+  assert.equal(await page.locator('#authView').isVisible(), true, 'primeiro acesso mostra criar conta');
+  assert.equal(await page.locator('#appMain').isHidden(), true, 'app fica oculto sem login');
+  assert.equal(await page.locator('#dock').isHidden(), true);
+  assert.equal(await page.locator('#signupForm').isVisible(), true);
+  assert.equal(await page.locator('#loginForm').isHidden(), true);
+  assert.equal(await page.locator('#authTitle').innerText(), 'Criar sua conta');
+  assert.equal(await page.locator('#anatMale, #anatFemale, .anatomy-seg').count(), 0, 'seletor de anatomia removido do HTML');
+  // validações de cadastro
+  await page.locator('#signupId').fill('111.111.111-11'); await page.locator('#signupPass').fill('segredo1'); await page.locator('#signupPass2').fill('segredo1');
+  await jsClick(page.locator('#signupForm button[type=submit]')); await page.waitForTimeout(80);
+  assert.match(await page.locator('#signupError').innerText(), /CPF inválido/);
+  await page.locator('#signupId').fill('529.982.247-25'); await page.locator('#signupPass').fill('123'); await page.locator('#signupPass2').fill('123');
+  await jsClick(page.locator('#signupForm button[type=submit]')); await page.waitForTimeout(80);
+  assert.match(await page.locator('#signupError').innerText(), /pelo menos 6 caracteres/);
+  await page.locator('#signupPass').fill('segredo1'); await page.locator('#signupPass2').fill('segredo2');
+  await jsClick(page.locator('#signupForm button[type=submit]')); await page.waitForTimeout(80);
+  assert.match(await page.locator('#signupError').innerText(), /não coincidem/);
+  // cadastro válido com CPF -> onboarding rápido
+  await page.locator('#signupPass2').fill('segredo1');
+  await jsClick(page.locator('#signupForm button[type=submit]'));
+  await page.locator('#onboardingView').waitFor({ state: 'visible' });
+  let st = await stateOf(page);
+  assert.equal(st.auth.account.login, '52998224725'); assert.equal(st.auth.account.loginType, 'cpf');
+  assert.equal(st.auth.signedIn, true); assert.equal(st.auth.onboarded, false); assert.equal(st.profile, null);
+  assert.ok(!/segredo1/.test(JSON.stringify(st.auth.account)), 'senha não é gravada em texto puro');
+  assert.match(st.auth.account.passwordHash, /^sha256:/);
+  assert.equal(await page.locator('#appMain').isHidden(), true); assert.equal(await page.locator('#dock').isHidden(), true);
+  // onboarding: gênero obrigatório
+  await jsClick(page.locator('#onboardingForm button[type=submit]')); await page.waitForTimeout(80);
+  assert.match(await page.locator('#onboardingError').innerText(), /Escolha/);
+  assert.equal(await page.locator('#onboardingView').isVisible(), true);
+  await page.locator('input[name="onboardGender"][value="female"]').check();
+  assert.equal(await page.locator('#goalGlutesCard').isVisible(), true);
+  await page.locator('input[name="onboardGoal"][value="glutes"]').check();
+  await page.locator('#onboardLevel').selectOption('beginner'); await page.locator('#onboardEquipment').selectOption('home');
+  await jsClick(page.locator('#onboardingForm button[type=submit]'));
+  await page.locator('#homeView').waitFor({ state: 'visible' }); await page.waitForTimeout(120);
+  assert.equal(await page.locator('#appMain').isVisible(), true); assert.equal(await page.locator('#dock').isVisible(), true);
+  st = await stateOf(page);
+  assert.equal(st.trainingTemplate, 'female'); assert.equal(st.anatomyModel, 'female'); assert.equal(st.lowerEmphasis, true);
+  assert.equal(st.level, 'beginner'); assert.equal(st.equipment, 'home'); assert.equal(st.auth.onboarded, true); assert.equal(st.auth.legacy, false);
+  assert.equal(st.profile.gender, 'female'); assert.equal(st.profile.goal, 'glutes'); assert.equal(st.profile.goalLabel, 'Glúteos e pernas em destaque');
+  assert.equal(st.programStart, null, 'onboarding não inicia ciclo antes do primeiro treino'); assert.equal(st.cycles.length, 0);
+  assert.equal(await page.locator('#dayDetails h2').innerText(), 'Quadríceps e panturrilhas');
+  const planInfo = await page.locator('#planCycleInfo').innerText();
+  assert.match(planInfo, /Divisão Feminina/); assert.match(planInfo, /Iniciante/); assert.match(planInfo, /Em casa/);
+  assert.match(planInfo, /3 dias de glúteos\/membros inferiores e 2 de superiores/); assert.match(planInfo, /Objetivo: Glúteos e pernas em destaque/);
+  // selecionar um dia futuro e iniciar o treino nele
+  await page.locator('#calendarGrid [data-date="2026-12-14"]').click(); await page.waitForTimeout(100);
+  assert.equal(await page.locator('#dayDetails h2').innerText(), 'Glúteos e posteriores');
+  assert.equal(await page.locator('#dayDetails [data-action="start-session"]').isVisible(), true, 'dia selecionado tem Iniciar treino');
+  assert.match(await page.locator('#dayDetails').innerText(), /iniciar agora mesmo/);
+  await page.locator('#dayDetails [data-action="start-session"]').click(); await page.waitForTimeout(450);
+  assert.equal(await page.locator('#executionView').isVisible(), true);
+  assert.equal(await page.locator('#execTitle').innerText(), 'Glúteos e posteriores');
+  st = await stateOf(page);
+  assert.equal(st.programStart, '2026-12-14'); assert.equal(st.sessions.length, 1); assert.equal(st.sessions[0].date, '2026-12-14');
+  assert.equal(st.sessions[0].status, 'in_progress'); assert.equal(st.anatomyModel, 'female');
+  // sair e entrar novamente com o CPF formatado
+  await page.locator('#execBack').click(); await page.waitForTimeout(200);
+  await page.locator('#logoutBtn').click(); await page.waitForTimeout(100);
+  assert.equal(await page.locator('#authView').isVisible(), true); assert.equal(await page.locator('#loginForm').isVisible(), true);
+  assert.equal(await page.locator('#signupForm').isHidden(), true); assert.equal(await page.locator('#authTitle').innerText(), 'Entrar na sua conta');
+  assert.match(await page.locator('#loginAccountHint').innerText(), /529\.982\.247-25/);
+  await page.locator('#loginId').fill('529.982.247-25'); await page.locator('#loginPass').fill('errada1');
+  await jsClick(page.locator('#loginForm button[type=submit]')); await page.waitForTimeout(150);
+  assert.match(await page.locator('#loginError').innerText(), /inválidos/);
+  await page.locator('#loginPass').fill('segredo1'); await jsClick(page.locator('#loginForm button[type=submit]'));
+  await page.locator('#homeView').waitFor({ state: 'visible' }); await page.waitForTimeout(100);
+  st = await stateOf(page); assert.equal(st.auth.signedIn, true);
+  assert.equal(await page.locator('#activeBanner').isVisible(), true, 'sessão em andamento retomada após login');
+  assert.equal((await page.locator('#activeBanner').innerText()).includes('14/12'), true);
+  await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(300);
+  assert.equal(await page.locator('#authView').isHidden(), true); assert.equal(await page.locator('#homeView').isVisible(), true);
+  assert.equal(await page.locator('#activeBanner').isVisible(), true, 'login e sessão persistem após recarregar');
+  assert.deepEqual(errors, []);
+  await finish(ctx);
+
+  // mobile 390x844: login/cadastro e onboarding sem overflow
+  const mctx = await openApp({ time: T(2026, 12, 9), fresh: true, viewport: { width: 390, height: 844 } });
+  const mp = mctx.page; const mOverflow = () => mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.equal(await mp.locator('#authView').isVisible(), true); assert.ok(await mOverflow() <= 1, 'overflow no cadastro');
+  await mp.locator('#signupId').fill('mobile@exemplo.com'); await mp.locator('#signupPass').fill('segredo1'); await mp.locator('#signupPass2').fill('segredo1');
+  await mp.locator('#signupForm button[type=submit]').click(); await mp.locator('#onboardingView').waitFor({ state: 'visible' });
+  assert.ok(await mOverflow() <= 1, 'overflow no onboarding'); assert.equal(await mp.locator('#onboardingView').isVisible(), true);
+  assert.deepEqual(mctx.errors, []);
+  await finish(mctx);
+});
+
+await test('conta local: cadastro por e-mail, onboarding homem e troca de objetivo para glúteos bloqueada no perfil homem', async () => {
+  const ctx = await openApp({ time: T(2026, 12, 9), fresh: true });
+  const { page, errors } = ctx;
+  await page.locator('#signupId').fill('Aluno@Exemplo.com'); await page.locator('#signupPass').fill('senha123'); await page.locator('#signupPass2').fill('senha123');
+  await jsClick(page.locator('#signupForm button[type=submit]')); await page.locator('#onboardingView').waitFor({ state: 'visible' });
+  await page.locator('input[name="onboardGender"][value="female"]').check();
+  assert.equal(await page.locator('#goalGlutesCard').isVisible(), true);
+  await page.locator('input[name="onboardGoal"][value="glutes"]').check();
+  await jsClick(page.locator('input[name="onboardGender"][value="male"]'));
+  assert.equal(await page.locator('#goalGlutesCard').isHidden(), true, 'objetivo glúteos fica oculto para homem');
+  assert.equal(await page.locator('input[name="onboardGoal"]:checked').getAttribute('value'), 'muscle');
+  await jsClick(page.locator('#onboardingForm button[type=submit]'));
+  await page.locator('#homeView').waitFor({ state: 'visible' }); await page.waitForTimeout(100);
+  let st = await stateOf(page);
+  assert.equal(st.auth.account.login, 'aluno@exemplo.com'); assert.equal(st.auth.account.loginType, 'email');
+  assert.equal(st.trainingTemplate, 'male'); assert.equal(st.anatomyModel, 'male'); assert.equal(st.lowerEmphasis, false);
+  assert.equal(st.profile.gender, 'male'); assert.equal(st.profile.goal, 'muscle'); assert.equal(st.profile.goalLabel, 'Ganhar massa muscular');
+  assert.equal(await page.locator('#dayDetails h2').innerText(), 'Quadríceps e panturrilhas');
+  const info = await page.locator('#planCycleInfo').innerText();
+  assert.match(info, /Divisão Masculina/); assert.match(info, /3 dias de superiores e 2 de membros inferiores/); assert.match(info, /Objetivo: Ganhar massa muscular/);
+  await page.locator('#logoutBtn').click(); await page.waitForTimeout(80);
+  await page.locator('#loginId').fill('ALUNO@EXEMPLO.COM'); await page.locator('#loginPass').fill('senha123');
+  await jsClick(page.locator('#loginForm button[type=submit]')); await page.locator('#homeView').waitFor({ state: 'visible' });
+  st = await stateOf(page); assert.equal(st.auth.signedIn, true);
+  assert.deepEqual(errors, []); await finish(ctx);
+});
+
+await test('conta local: cadastro por usuário e login sem diferenciar maiúsculas', async () => {
+  const ctx = await openApp({ time: T(2026, 12, 9), fresh: true });
+  const { page, errors } = ctx;
+  await page.locator('#signupId').fill('Aluno.Teste_1'); await page.locator('#signupPass').fill('senha123'); await page.locator('#signupPass2').fill('senha123');
+  await jsClick(page.locator('#signupForm button[type=submit]')); await page.locator('#onboardingView').waitFor({ state: 'visible' });
+  await page.locator('input[name="onboardGender"][value="male"]').check();
+  await jsClick(page.locator('#onboardingForm button[type=submit]')); await page.locator('#homeView').waitFor({ state: 'visible' });
+  let st = await stateOf(page);
+  assert.equal(st.auth.account.login, 'aluno.teste_1'); assert.equal(st.auth.account.loginType, 'username'); assert.equal(st.trainingTemplate, 'male');
+  await page.locator('#logoutBtn').click(); await page.waitForTimeout(80);
+  await page.locator('#loginId').fill('ALUNO.TESTE_1'); await page.locator('#loginPass').fill('senha123');
+  await jsClick(page.locator('#loginForm button[type=submit]')); await page.locator('#homeView').waitFor({ state: 'visible' });
+  st = await stateOf(page); assert.equal(st.auth.signedIn, true);
+  assert.deepEqual(errors, []); await finish(ctx);
+});
+
+// 1 — Tela inicial
+await test('home: calendário é a tela inicial, sem boas-vindas, dia atual destacado e próximos treinos', async () => {
+  const ctx = await openApp({ time: T(2026, 12, 9) });
+  const { page } = ctx;
+  assert.equal(await page.locator('dialog[open]').count(), 0, 'nenhum painel de boas-vindas deve abrir');
+  assert.equal(await page.locator('#choose').count(), 0);
+  assert.equal(await page.locator('#homeView').isVisible(), true);
+  assert.equal(await page.locator('#executionView').isHidden(), true);
+  assert.match(await page.title(), /Versão 21/);
+  assert.equal(await page.locator('#dayDetails h2').innerText(), 'Quadríceps e panturrilhas');
+  assert.equal(await page.locator('#dayDetails em').innerText(), 'QUARTA-FEIRA, 9 DE DEZEMBRO DE 2026');
+  assert.match(await page.locator('#dayDetails').innerText(), /6 exercícios · 18 séries/);
+  assert.doesNotMatch(await page.locator('#dayDetails').innerText(), /GIF disponível/i, 'texto GIF disponível removido da prévia');
+  assert.ok(await page.locator('#dayDetails [data-action="start-session"]').isVisible(), 'botão Iniciar treino');
+  assert.match(await page.locator('#dayDetails .chip').first().innerText(), /Disponível para iniciar/);
+  assert.equal(await page.locator('#calendarGrid .cal-day.is-today').count(), 1);
+  assert.equal(await page.locator('#calendarGrid .cal-day.is-today').getAttribute('data-date'), '2026-12-09');
+  assert.equal(await page.locator('#nextWorkouts .next-item').count(), 3);
+  assert.match(await page.locator('#nextWorkouts').innerText(), /10\/12\/2026/);
+  assert.match(await page.locator('#planCycleInfo').innerText(), /Divisão Masculina/);
+  const days = await calendarMap(page);
+  assert.equal(Object.values(days).filter(c => /\bst-missed\b/.test(c)).length, 0, 'sem faltas antes do início');
+  for (const d of ['2026-12-01', '2026-12-02', '2026-12-07', '2026-12-08']) assert.ok(!/\bst-missed\b/.test(days[d]), `${d} não pode ser falta`);
+  assert.match(days['2026-12-06'], /\bst-rest\b/); assert.match(days['2026-12-09'], /\bst-open\b/);
+  assert.equal(await page.locator('#homeView img').count(), 0, 'mascotes não aparecem na tela inicial');
+  assert.equal(await page.locator('#executionView').count(), 1);
+  await finish(ctx);
+});
+
+// 2 — Fluxo completo de treino
+await test('treino: iniciar, série decimal, descanso, edição sem duplicar, retomada, conclusão e calendário', async () => {
+  const ctx = await openApp({ time: T(2026, 12, 9) });
+  const { page, errors } = ctx;
+  await page.locator('#dayDetails [data-action="start-session"]').click();
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('#executionView').isVisible(), true);
+  assert.equal(await page.locator('#execTitle').innerText(), 'Quadríceps e panturrilhas');
+  assert.equal(await page.locator('#nameEx').innerText(), 'Prensa de pernas (leg press)');
+  assert.equal(await page.locator('#exCounter').innerText(), 'Exercício 1 de 6');
+  assert.equal(await page.locator('#setCounter').innerText(), '0 de 18 séries');
+  assert.match(await page.locator('#demoBox').innerText(), /^$/); // contém imagem
+  await page.waitForFunction(() => { const img = document.querySelector('#demoGif'); return img && img.complete && img.naturalWidth === 180; });
+  assert.match(await page.locator('#demoGif').getAttribute('src'), /^data:image\/gif;base64,/);
+  assert.equal((await page.locator('#demoNote').innerText()).trim(), '', 'nota de demonstração removida');
+  assert.deepEqual(await page.locator('#setIndicators .set-chip').allInnerTexts(), ['Série 1\nPróxima', 'Série 2\nAguardando', 'Série 3\nAguardando']);
+  await page.locator('#execSound').uncheck();
+  // primeira série com carga decimal e vírgula
+  await submitSet(page, '40,5', '8');
+  assert.equal(await isRestOpen(page), true, 'descanso inicia automaticamente');
+  assert.match(await page.locator('#restNext').innerText(), /Série 2/);
+  const initialClock = await page.locator('#restOutput').innerText();
+  assert.match(initialClock, /^0[12]:\d{2}$/);
+  let st = await stateOf(page); let sess = st.sessions[0]; let ex1 = sess.exercises[0];
+  assert.equal(st.xp, 10); assert.equal(st.programStart, '2026-12-09'); assert.equal(sess.status, 'in_progress');
+  assert.equal(ex1.setRecords[0].done, true); assert.equal(ex1.setRecords[0].loadKg, 40.5); assert.equal(ex1.setRecords[0].reps, 8);
+  assert.equal(st.lastLoads.Leg_Press, 40.5);
+  // clique acidental / submit extra enquanto descanso aberto não registra nem pontua
+  await page.evaluate(() => { const f = document.querySelector('#setForm'); f.requestSubmit(); f.requestSubmit(); });
+  await page.waitForTimeout(60);
+  st = await stateOf(page); ex1 = st.sessions[0].exercises[0];
+  assert.equal(st.xp, 10); assert.equal(ex1.setRecords.filter(r => r.done).length, 1, 'sem registro duplicado');
+  // +15 s e fechar descanso
+  await jsClick(page.locator('#restPlus')); assert.notEqual(await page.locator('#restOutput').innerText(), initialClock);
+  await jsClick(page.locator('#restSkip')); await page.waitForTimeout(80);
+  assert.equal(await isRestOpen(page), false); assert.equal(await page.locator('#load').inputValue(), '', 'carga não é preenchida automaticamente');
+  assert.match(await page.locator('#loadHint').innerText(), /Última carga: 40,5 kg/);
+  assert.equal(await page.locator('#setIndicators .set-chip').nth(0).innerText(), 'Série 1\n✓ 40,5 kg · 8 rep.');
+  // corrigir série registrada
+  await page.locator('#setIndicators .set-chip').nth(0).click(); await page.waitForTimeout(60);
+  assert.equal(await page.locator('#completeSetBtn').innerText(), 'Salvar correção');
+  assert.equal(await page.locator('#load').inputValue(), '40,5'); assert.equal(await page.locator('#reps').inputValue(), '8');
+  await submitSet(page, '42,5', '9');
+  assert.equal(await isRestOpen(page), false, 'correção não abre novo descanso');
+  st = await stateOf(page); ex1 = st.sessions[0].exercises[0];
+  assert.equal(st.xp, 10, 'corrigir não duplica XP'); assert.equal(ex1.setRecords[0].loadKg, 42.5); assert.equal(ex1.setRecords[0].reps, 9);
+  assert.equal(await page.locator('#completeSetBtn').innerText(), 'Concluir série');
+  // mais duas séries -> próximo exercício
+  await submitSet(page, '42,5', '9'); assert.equal(await isRestOpen(page), true); await jsClick(page.locator('#restSkip')); await page.waitForTimeout(60);
+  await submitSet(page, '42,5', '9'); await page.waitForTimeout(60);
+  assert.equal(await page.locator('#exCounter').innerText(), 'Exercício 2 de 6', 'próximo exercício disponível após a última série');
+  await jsClick(page.locator('#restSkip')); await page.waitForTimeout(60);
+  assert.equal(await page.locator('#nameEx').innerText(), 'Agachamento com barra');
+  assert.equal(await page.locator('#setCounter').innerText(), '3 de 18 séries');
+  assert.equal(await page.locator('#nextExercise').isDisabled(), true, 'próximo bloqueado enquanto exercício atual incompleto');
+  // cabeçalho sem seletor de anatomia: modelo vem do cadastro/perfil e não muda durante o treino
+  const before = await stateOf(page); const beforePlan = JSON.stringify(before.cycles[0].days); const beforeSession = JSON.stringify(before.sessions[0]);
+  assert.equal(await page.locator('#anatMale, #anatFemale, .anatomy-seg').count(), 0, 'sem Anatomia Masculino/Feminino no cabeçalho');
+  assert.equal(await page.locator('#logoutBtn').isVisible(), true, 'cabeçalho tem Sair');
+  st = await stateOf(page);
+  assert.equal(st.anatomyModel, 'male'); assert.equal(st.trainingTemplate, 'male');
+  assert.equal(JSON.stringify(st.cycles[0].days), beforePlan); assert.equal(JSON.stringify(st.sessions[0]), beforeSession);
+  assert.equal(await page.locator('dialog[open]').count(), 0);
+  // volta ao calendário e recarrega: retomada
+  await page.locator('#execBack').click(); await page.waitForTimeout(200);
+  assert.equal(await page.locator('#activeBanner').isVisible(), true);
+  assert.match(await page.locator('#activeBanner').innerText(), /3 de 18 séries/);
+  let days = await calendarMap(page); assert.match(days['2026-12-09'], /\bst-running\b/);
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 }); await page.waitForTimeout(450);
+  assert.equal(await page.locator('#activeBanner').isVisible(), true, 'sessão interrompida persiste após recarregar');
+  assert.match(await page.locator('#activeBanner').innerText(), /Continuar treino/);
+  await page.locator('#activeBanner [data-action="continue-session"]').click(); await page.waitForTimeout(350);
+  assert.equal(await page.locator('#nameEx').innerText(), 'Agachamento com barra');
+  assert.equal(await page.locator('#setCounter').innerText(), '3 de 18 séries');
+  // concluir os demais exercícios
+  await completeSession(page, { load: '20', reps: '8' });
+  assert.equal(await page.locator('#sessionDone').isVisible(), true);
+  assert.match(await page.locator('#sessionDone').innerText(), /TREINO CONCLUÍDO/);
+  st = await stateOf(page);
+  sess = st.sessions.find(s => s.date === '2026-12-09');
+  assert.equal(sess.status, 'completed'); assert.equal(st.activeSessionId, null); assert.equal(st.xp, 30 + 15 * 10 + 20);
+  assert.equal(sess.exercises.reduce((n, e) => n + e.setRecords.filter(r => r.done).length, 0), 18);
+  // voltar e ver calendário marcado + resumo
+  await page.locator('#doneBack').click(); await page.waitForTimeout(200);
+  days = await calendarMap(page); assert.match(days['2026-12-09'], /\bst-done\b/);
+  assert.equal(await page.locator('#dayDetails [data-action="start-session"]').count(), 0);
+  assert.match(await page.locator('#dayDetails .chip').first().innerText(), /Concluído/);
+  await page.locator('#dayDetails [data-action="summary"]').click(); await page.waitForTimeout(100);
+  assert.equal(await page.locator('#summaryDialog').evaluate(el => el.open), true);
+  assert.match(await page.locator('#summaryContent').innerText(), /Prensa de pernas/);
+  assert.match(await page.locator('#summaryContent').innerText(), /42,5 kg × 9/);
+  await page.locator('#summaryClose').click();
+  // persistência e ausência de faltas retroativas
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 }); await page.waitForTimeout(450);
+  assert.equal(await page.locator('#xpText').innerText(), '200 XP');
+  days = await calendarMap(page); assert.match(days['2026-12-09'], /\bst-done\b/);
+  assert.equal(Object.values(days).filter(c => /\bst-missed\b/.test(c)).length, 0);
+  assert.deepEqual(errors, []);
+  await finish(ctx);
+});
+
+// 2b — Troca de exercício na sessão
+await test('troca de exercício: alternativas atuais para o mesmo músculo, preserva prescrição, histórico e persiste', async () => {
+  const ctx = await openApp({ time: T(2026, 12, 9) });
+  const { page, errors } = ctx;
+  await page.locator('#dayDetails [data-action="start-session"]').click(); await page.waitForTimeout(450);
+  assert.equal(await page.locator('#nameEx').innerText(), 'Prensa de pernas (leg press)');
+  assert.equal(await page.locator('#swapExerciseBtn').isVisible(), true);
+  const beforeCycles = JSON.stringify((await stateOf(page)).cycles);
+  await jsClick(page.locator('#swapExerciseBtn')); await page.waitForTimeout(80);
+  assert.equal(await page.locator('#swapDialog').evaluate(el => el.open), true);
+  const options = page.locator('#swapList .swap-option');
+  assert.equal(await options.count(), 2);
+  const chosenName = (await options.first().locator('b').innerText()).trim();
+  assert.ok(!/prensa|leg press/i.test(chosenName), 'alternativa não pode ser outra prensa');
+  await jsClick(options.first()); await page.waitForTimeout(100);
+  assert.equal(await page.locator('#swapDialog').evaluate(el => el.open), false);
+  assert.equal(await page.locator('#nameEx').innerText(), chosenName);
+  let st = await stateOf(page); let sess = st.sessions.find(s => s.status === 'in_progress'); let ex = sess.exercises[0];
+  assert.notEqual(ex.exerciseId, 'Leg_Press'); assert.equal(ex.name, chosenName); assert.equal(ex.group, 'Quadríceps');
+  assert.deepEqual(ex.swappedFrom, { exerciseId: 'Leg_Press', name: 'Prensa de pernas (leg press)' });
+  assert.ok(ex.swappedAt);
+  assert.deepEqual([ex.sets, ex.repsMin, ex.repsMax, ex.restSeconds, ex.rir], [3, 6, 10, 120, 2]);
+  assert.equal(ex.setRecords.length, 3); assert.ok(ex.setRecords.every(r => !r.done));
+  assert.equal(JSON.stringify(st.cycles), beforeCycles, 'troca não altera o plano');
+  await submitSet(page, '20', '8'); await skipRestIfOpen(page);
+  assert.equal(await page.locator('#swapExerciseBtn').isHidden(), true, 'sem troca após registrar série');
+  await completeSession(page, { load: '20', reps: '8' });
+  await page.locator('#doneBack').click(); await page.waitForTimeout(180);
+  await page.locator('#dayDetails [data-action="summary"]').click(); await page.waitForTimeout(100);
+  const summary = await page.locator('#summaryContent').innerText();
+  assert.ok(summary.includes(chosenName));
+  assert.match(summary, /Trocado: Prensa de pernas \(leg press\)/);
+  await page.locator('#summaryClose').click();
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 }); await page.waitForTimeout(400);
+  st = await stateOf(page);
+  const done = st.sessions.find(s => s.status === 'completed');
+  assert.equal(done.exercises[0].name, chosenName);
+  assert.equal(done.exercises[0].swappedFrom.exerciseId, 'Leg_Press');
+  assert.deepEqual(errors, []);
+  await finish(ctx);
+});
+
+await test('troca de exercício: sem alternativa compatível avisa e não altera a sessão', async () => {
+  const ctx = await openApp({ time: T(2026, 12, 9) });
+  const { page, errors } = ctx;
+  await page.locator('#dayDetails [data-action="start-session"]').click(); await page.waitForTimeout(400);
+  const before = JSON.stringify((await stateOf(page)).sessions);
+  await page.evaluate(() => { window.KrateusApp.engine.alternativesFor = () => []; });
+  await jsClick(page.locator('#swapExerciseBtn')); await page.waitForTimeout(80);
+  assert.equal(await page.locator('#swapDialog').evaluate(el => el.open), true);
+  assert.equal(await page.locator('#swapList .swap-option').count(), 0);
+  assert.match(await page.locator('#swapMsg').innerText(), /Nenhuma alternativa compatível/);
+  await jsClick(page.locator('#swapClose')); await page.waitForTimeout(60);
+  assert.equal(JSON.stringify((await stateOf(page)).sessions), before);
+  assert.equal(await page.locator('#nameEx').innerText(), 'Prensa de pernas (leg press)');
+  assert.deepEqual(errors, []);
+  await finish(ctx);
+});
+
+// 3 — Calendário: faltas, descanso e futuro
+await test('calendário: faltas só em treino previsto passado após o início; descanso e futuro nunca são falta', async () => {
+  const seed = buildSeedState({ engine, ...CFG_M, programStart: '2026-12-09', completedDates: ['2026-12-09'] });
+  const ctx = await openApp({ time: T(2026, 12, 21), seed });
+  const { page } = ctx;
+  const days = await calendarMap(page);
+  for (const d of ['2026-12-01', '2026-12-02', '2026-12-04', '2026-12-07', '2026-12-08']) assert.ok(/\bst-outside\b/.test(days[d]), `${d} antes do início = neutro`);
+  for (const d of ['2026-12-05', '2026-12-06', '2026-12-12', '2026-12-13', '2026-12-19', '2026-12-20', '2026-12-26', '2026-12-27']) assert.ok(/\bst-rest\b/.test(days[d]), `${d} descanso = branco`);
+  assert.match(days['2026-12-09'], /\bst-done\b/);
+  for (const d of ['2026-12-10', '2026-12-11', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18']) assert.ok(/\bst-missed\b/.test(days[d]), `${d} falta prevista passada`);
+  assert.equal(Object.values(days).filter(c => /\bst-missed\b/.test(c)).length, 7);
+  assert.match(days['2026-12-21'], /\bst-planned\b/); assert.ok(/\bis-today\b/.test(days['2026-12-21']));
+  for (const d of ['2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31']) assert.ok(/\bst-planned\b/.test(days[d]), `${d} futuro previsto`);
+  // sem faltas no futuro
+  const today = '2026-12-21';
+  assert.ok(Object.entries(days).filter(([d, c]) => d > today && /\bst-missed\b/.test(c)).length === 0);
+  // dia de descanso passado: título opcional, sem sugestões nem início retroativo
+  await page.locator('#calendarGrid [data-date="2026-12-12"]').click(); await page.waitForTimeout(80);
+  assert.match(await page.locator('#dayDetails').innerText(), /Descanso opcional/);
+  assert.equal(await page.locator('#dayDetails [data-action="start-session"]').count(), 0);
+  assert.equal(await page.locator('#dayDetails [data-action="choose-rest-workout"]').count(), 0);
+  // falta passada
+  await page.locator('#calendarGrid [data-date="2026-12-10"]').click(); await page.waitForTimeout(80);
+  assert.match(await page.locator('#dayDetails .chip').first().innerText(), /Falta/);
+  assert.equal(await page.locator('#dayDetails [data-action="start-session"]').count(), 0);
+  // futuro: consulta liberada e com botão Iniciar treino ao selecionar o dia
+  await page.locator('#calendarGrid [data-date="2026-12-22"]').click(); await page.waitForTimeout(80);
+  assert.match(await page.locator('#dayDetails').innerText(), /Treino previsto/);
+  assert.match(await page.locator('#dayDetails').innerText(), /iniciar agora mesmo/);
+  assert.equal(await page.locator('#dayDetails [data-action="start-session"]').isVisible(), true, 'dia futuro selecionado pode iniciar');
+  // hoje: também pode iniciar
+  await page.locator('#calendarGrid [data-date="2026-12-21"]').click(); await page.waitForTimeout(80);
+  assert.match(await page.locator('#dayDetails .chip').first().innerText(), /Previsto/);
+  assert.equal(await page.locator('#dayDetails [data-action="start-session"]').isVisible(), true);
+  await finish(ctx);
+});
+
+// 3b — Descanso opcional aos sábados: sugestões, escolha antecipada e início
+await test('descanso opcional: sábado com sugestões, escolha antecipada e início de treino extra', async () => {
+  // 1) escolher antecipadamente um sábado futuro (2026-12-12)
+  let ctx = await openApp({ time: T(2026, 12, 9) });
+  let page = ctx.page;
+  await page.locator('#calendarGrid [data-date="2026-12-12"]').click(); await page.waitForTimeout(80);
+  assert.match(await page.locator('#dayDetails').innerText(), /Descanso opcional/);
+  assert.match(await page.locator('#dayDetails').innerText(), /Sugestões de treino para sábado/i);
+  const suggestions = page.locator('#dayDetails [data-action="choose-rest-workout"]');
+  assert.equal(await suggestions.count(), 5, 'cinco treinos sugeridos para o sábado');
+  await page.locator('#dayDetails [data-action="choose-rest-workout"][data-weekday="1"]').click(); await page.waitForTimeout(120);
+  let st = await stateOf(page);
+  assert.equal(st.restChoices['2026-12-12'], 1);
+  assert.match(await page.locator('#dayDetails').innerText(), /Peito e tríceps/);
+  assert.match(await page.locator('#dayDetails').innerText(), /treino opcional escolhido/);
+  assert.equal(await page.locator('#dayDetails [data-action="start-session"]').isVisible(), true, 'dia futuro escolhido tem Iniciar treino');
+  assert.equal(await page.locator('#dayDetails [data-action="clear-rest-choice"]').isVisible(), true);
+  let days = await calendarMap(page); assert.match(days['2026-12-12'], /\bst-(open|planned)\b/);
+  await page.locator('#dayDetails [data-action="clear-rest-choice"]').click(); await page.waitForTimeout(100);
+  st = await stateOf(page); assert.equal(st.restChoices['2026-12-12'], undefined);
+  days = await calendarMap(page); assert.match(days['2026-12-12'], /\bst-rest\b/);
+  await finish(ctx);
+
+  // 2) no sábado, escolher o treino sugerido e iniciar pelo botão Iniciar treino
+  ctx = await openApp({ time: T(2026, 12, 12) });
+  page = ctx.page;
+  assert.match(await page.locator('#dayDetails').innerText(), /Descanso opcional/);
+  assert.match(await page.locator('#dayDetails').innerText(), /Sugestões de treino para sábado/i);
+  await page.locator('#dayDetails [data-action="choose-rest-workout"][data-weekday="1"]').click(); await page.waitForTimeout(120);
+  assert.equal(await page.locator('#executionView').isVisible(), false, 'escolher o treino não inicia sozinho');
+  assert.match(await page.locator('#dayDetails h2').innerText(), /Peito e tríceps/);
+  assert.equal(await page.locator('#dayDetails [data-action="start-session"]').isVisible(), true, 'Iniciar treino aparece após escolher');
+  await page.locator('#dayDetails [data-action="start-session"]').click(); await page.waitForTimeout(500);
+  assert.equal(await page.locator('#executionView').isVisible(), true);
+  assert.equal(await page.locator('#execTitle').innerText(), 'Peito e tríceps');
+  st = await stateOf(page);
+  assert.equal(st.restChoices['2026-12-12'], 1);
+  assert.equal(st.sessions[0].date, '2026-12-12'); assert.equal(st.sessions[0].title, 'Peito e tríceps'); assert.equal(st.sessions[0].status, 'in_progress');
+  assert.equal(st.programStart, '2026-12-12');
+  await page.locator('#execBack').click(); await page.waitForTimeout(200);
+  days = await calendarMap(page); assert.match(days['2026-12-12'], /\bst-running\b/);
+  await finish(ctx);
+});
+
+// 4 — Renovação mensal + ajustes pendentes
+await test('renovação: ciclo 2 após 30 dias, histórico preservado, nova ficha com âncoras e ajustes agendados aplicados', async () => {
+  const pending = { template: 'female', level: 'beginner', equipment: 'academy', limitations: ['knee'], lowerEmphasis: false };
+  const seed = buildSeedState({ engine, ...CFG_M, programStart: '2026-12-09', completedDates: ['2026-12-09'], nextCycleSettings: pending });
+  const oldCycle0 = JSON.stringify(seed.cycles[0]); const oldSession = JSON.stringify(seed.sessions[0]); const oldXp = seed.xp;
+  const ctx = await openApp({ time: T(2027, 1, 11), seed }); // 33 dias depois, segunda
+  const { page } = ctx;
+  const st = await stateOf(page);
+  assert.equal(st.cycles.length, 2, 'segundo ciclo gerado automaticamente');
+  assert.equal(st.cycles[0].template, 'male'); assert.equal(st.cycles[1].template, 'female');
+  assert.equal(st.cycles[1].level, 'beginner'); assert.equal(st.cycles[1].equipment, 'academy');
+  assert.deepEqual(st.cycles[1].limitations, ['knee']); assert.equal(st.cycles[1].lowerEmphasis, false);
+  assert.equal(st.cycles[1].startDate, '2027-01-08'); assert.equal(st.cycles[1].endDate, '2027-02-06');
+  assert.equal(st.nextCycleSettings, null); assert.equal(st.trainingTemplate, 'female'); assert.equal(st.level, 'beginner');
+  assert.equal(JSON.stringify(st.cycles[0]), oldCycle0, 'ciclo anterior intacto');
+  assert.equal(JSON.stringify(st.sessions[0]), oldSession, 'histórico de sessões intacto'); assert.equal(st.xp, oldXp);
+  assert.equal(st.sessions.length, 1);
+  // nova ficha não repete integralmente; âncoras dos dias de mesmo grupo (terça: costas/bíceps) preservadas
+  const c0 = st.cycles[0], c1 = st.cycles[1];
+  assert.notDeepEqual(c1.days[2].exercises.map(e => e.id), c0.days[2].exercises.map(e => e.id));
+  for (const anchor of c0.days[2].exercises.filter(e => e.anchor)) assert.ok(c1.days[2].exercises.some(e => e.id === anchor.id), `âncora ${anchor.id} mantida`);
+  // nova ficha respeita limitações/nível
+  for (const day of Object.values(c1.days)) for (const ex of day.exercises) {
+    const at = engine.getAttrs(ex.id);
+    for (const lim of pending.limitations) assert.ok(!globalThis.KrateusEngine.LIMITATIONS[lim].blocked.test(at.norm), `limitação ${lim} em ${ex.id}`);
+    assert.equal(at.level, 'Iniciante'); assert.equal(ex.sets, 3);
+  }
+  // UI no novo ciclo (segunda, dia 4 do ciclo 2): feminino iniciante em casa
+  assert.equal(await page.locator('#dayDetails h2').innerText(), 'Glúteos e posteriores');
+  assert.match(await page.locator('#planCycleInfo').innerText(), /Ciclo 2 · dia 4 de 30/);
+  assert.match(await page.locator('#dayDetails').innerText(), /6 exercícios · 18 séries/);
+  // voltar para dezembro e conferir histórico no calendário
+  await page.locator('#calPrev').click(); await page.waitForTimeout(100);
+  const days = await calendarMap(page);
+  assert.match(days['2026-12-09'], /\bst-done\b/);
+  await page.locator('#calendarGrid [data-date="2026-12-09"]').click(); await page.waitForTimeout(80);
+  assert.match(await page.locator('#dayDetails .chip').first().innerText(), /Concluído/);
+  await page.locator('#dayDetails [data-action="summary"]').click();
+  assert.match(await page.locator('#summaryContent').innerText(), /Quadríceps e panturrilhas/);
+  await page.locator('#summaryClose').click();
+  await finish(ctx);
+});
+
+// 5 — Plano, anatomia do perfil e ajustes no ciclo ativo
+await test('plano: divisão masculina/feminina, ênfase, nível/equipamento, anatomia do perfil e ajuste para próximo ciclo', async () => {
+  const ctx = await openApp({ time: T(2026, 12, 7) }); // segunda
+  const { page } = ctx;
+  assert.equal(await page.locator('#dayDetails h2').innerText(), 'Peito e tríceps');
+  let st = await stateOf(page);
+  assert.equal(st.trainingTemplate, 'male'); assert.equal(st.anatomyModel, 'male'); assert.equal(st.profile.gender, 'male');
+  // cabeçalho não tem seletor Anatomia Masculino/Feminino; modelo vem do cadastro
+  assert.equal(await page.locator('#anatMale, #anatFemale, .anatomy-seg').count(), 0);
+  assert.equal(await page.locator('dialog[open]').count(), 0);
+  // plano inicial
+  await page.locator('#openPlan').click(); await page.waitForTimeout(80);
+  assert.equal(await page.locator('#planDialog').evaluate(el => el.open), true);
+  assert.equal(await page.locator('#emphasisWrap').isHidden(), true);
+  await page.locator('input[name="planTemplate"][value="female"]').check(); await page.waitForTimeout(60);
+  assert.equal(await page.locator('#emphasisWrap').isVisible(), true);
+  assert.equal(await page.locator('#planEmphasis').isChecked(), true);
+  assert.match(await page.locator('#templateDays').innerText(), /Segunda Glúteos e posteriores/);
+  await page.locator('#planLevel').selectOption('advanced'); await page.locator('#planEquipment').selectOption('home');
+  await page.locator('#planForm button[type=submit]').click(); await page.waitForTimeout(120);
+  assert.equal(await page.locator('#planDialog').evaluate(el => el.open), false);
+  st = await stateOf(page);
+  assert.equal(st.trainingTemplate, 'female'); assert.equal(st.lowerEmphasis, true); assert.equal(st.level, 'advanced'); assert.equal(st.equipment, 'home');
+  assert.equal(st.anatomyModel, 'male', 'anatomia permanece a do perfil (homem), mesmo ao ajustar a divisão para feminina');
+  assert.equal(st.profile.gender, 'male');
+  assert.equal(await page.locator('#dayDetails h2').innerText(), 'Glúteos e posteriores');
+  const det = await page.locator('#dayDetails').innerText();
+  assert.match(det, /7 exercícios/); assert.match(det, /27 séries/);
+  assert.match(await page.locator('#planCycleInfo').innerText(), /Divisão Feminina · Avançado · Em casa/);
+  assert.equal(await page.locator('#anatMale, #anatFemale, .anatomy-seg').count(), 0, 'ajustar plano não cria seletor de anatomia');
+  // começa o treino e agenda alteração para o próximo ciclo (ciclo atual consistente)
+  await page.locator('#dayDetails [data-action="start-session"]').click(); await page.waitForTimeout(350);
+  assert.equal(await page.locator('#executionView').isVisible(), true);
+  await page.locator('#execBack').click(); await page.waitForTimeout(180);
+  const cycle0Before = JSON.stringify((await stateOf(page)).cycles[0]);
+  await page.locator('#openPlan').click(); await page.waitForTimeout(80);
+  assert.match(await page.locator('#planScopeNote').innerText(), /renovação do próximo ciclo/);
+  await page.locator('#planLevel').selectOption('beginner');
+  await page.locator('#planForm button[type=submit]').click(); await page.waitForTimeout(120);
+  st = await stateOf(page);
+  assert.equal(st.level, 'advanced', 'ciclo atual permanece avançado');
+  assert.equal(st.nextCycleSettings.level, 'beginner'); assert.equal(st.nextCycleSettings.equipment, 'home');
+  assert.equal(JSON.stringify(st.cycles[0]), cycle0Before);
+  assert.equal(await page.locator('#planPendingNote').isVisible(), true);
+  assert.match(await page.locator('#planPendingNote').innerText(), /Ajustes agendados/);
+  await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(250);
+  st = await stateOf(page);
+  assert.equal(st.trainingTemplate, 'female'); assert.equal(st.anatomyModel, 'male'); assert.equal(st.profile.gender, 'male'); assert.equal(st.nextCycleSettings.level, 'beginner');
+  assert.equal(await page.locator('#dayDetails h2').innerText(), 'Glúteos e posteriores');
+  await finish(ctx);
+});
+
+// 6 — Sugestão de progressão (sem aplicar automaticamente)
+await test('progressão: sugestão baseada no último treino, não altera carga sem confirmação', async () => {
+  const baseCycle = engine.buildCycle({ ...CFG_M, cycleIndex: 0 });
+  const repsByExercise = Object.fromEntries(Object.values(baseCycle.days).flatMap(d => d.exercises).map(ex => [ex.id, ex.repsMax]));
+  const seed = buildSeedState({ engine, ...CFG_M, programStart: '2026-12-02', completedDates: ['2026-12-02'], repsByExercise, loadKg: 40 });
+  const ctx = await openApp({ time: T(2026, 12, 30), seed }); // quarta, ainda no ciclo 0 (28 dias)
+  const { page } = ctx;
+  await page.locator('#dayDetails [data-action="start-session"]').click(); await page.waitForTimeout(350);
+  assert.equal(await page.locator('#nameEx').innerText(), 'Prensa de pernas (leg press)');
+  assert.match(await page.locator('#loadHint').innerText(), /Última carga: 40 kg/);
+  assert.equal(await page.locator('#load').inputValue(), '', 'sugestão não é aplicada automaticamente');
+  assert.equal(await page.locator('#suggestion').isVisible(), true);
+  assert.match(await page.locator('#suggestion').innerText(), /42 kg/);
+  assert.match(await page.locator('#suggestion').innerText(), /40 → 42 kg/);
+  await page.locator('#applySuggestion').click();
+  assert.equal(await page.locator('#load').inputValue(), '42');
+  let st = await stateOf(page);
+  assert.equal(st.sessions.find(s => s.status === 'in_progress').exercises[0].setRecords[0].done, false, 'aplicar sugestão não registra série');
+  assert.equal(st.lastLoads.Leg_Press, 40, 'última carga só muda quando a série é registrada');
+  await submitSet(page, '42', '8'); await skipRestIfOpen(page);
+  st = await stateOf(page);
+  assert.equal(st.lastLoads.Leg_Press, 42);
+  await finish(ctx);
+});
+
+// 7 — IMC, biblioteca e gamificação
+await test('IMC, biblioteca 743 sem 3D e gamificação com mascote apenas no modal', async () => {
+  const ctx = await openApp({ time: T(2026, 12, 9) });
+  const { page } = ctx;
+  // IMC
+  await page.locator('#openIMC').click(); await page.waitForTimeout(80);
+  await page.locator('#imcKg').fill('75,5'); await page.locator('#imcHeight').fill('175'); await page.locator('#imcForm button[type=submit]').click(); await page.waitForTimeout(80);
+  assert.equal(await page.locator('#imcValue').innerText(), '24,65'); assert.equal(await page.locator('#imcCategory').innerText(), 'Faixa adequada');
+  assert.match(await page.locator('#imcHistory').innerText(), /75,5 kg/); assert.equal(await page.locator('a[href="https://abeso.org.br/calculadora-imc/"]').count(), 1);
+  await page.locator('#imcKg').fill('abc'); await page.locator('#imcHeight').fill('1,75'); await page.locator('#imcForm button[type=submit]').click();
+  assert.match(await page.locator('#imcError').innerText(), /Informe peso e altura válidos/);
+  assert.equal((await stateOf(page)).imc.length, 1);
+  await page.locator('#imcClose').click();
+  // Biblioteca
+  await page.locator('#openlib').click(); await page.waitForTimeout(150);
+  assert.equal(await page.locator('#lib').evaluate(el => el.open), true);
+  assert.equal(await page.locator('#libMeta').innerText(), '743 exercícios · 743 com GIF');
+  assert.equal(await page.locator('#total').innerText(), '743 de 743');
+  assert.equal(await page.locator('#pageLib').innerText(), '1 / 38');
+  assert.equal(await page.locator('#lib canvas').count(), 0, 'biblioteca não pode ter visualizador 3D');
+  await page.locator('#query').fill('Rosca com halteres');
+  const idx = await page.evaluate(() => [...document.querySelectorAll('#listLib details')].findIndex(d => d.querySelector('summary')?.firstChild?.textContent === 'Rosca com halteres'));
+  assert.ok(idx >= 0); const card = page.locator('#listLib details').nth(idx);
+  await card.locator('summary').click(); await card.locator('.gifpic').waitFor();
+  await page.waitForFunction(() => { const img = document.querySelector('#listLib .gifpic'); return img && img.complete && img.naturalWidth === 352; });
+  const approvedCardText = await card.textContent();
+  assert.doesNotMatch(approvedCardText, /EXECUÇÃO 2D|Demonstração 2D|Animação 2D|revisão técnica pendente/i);
+  // GIF da internet (180x180) sem legendas de demonstração/revisão
+  await page.locator('#query').fill('Abdominal parcial');
+  await page.locator('#listLib details summary').first().click();
+  await page.waitForFunction(() => { const img = document.querySelector('#listLib .gifpic'); return img && img.complete && img.naturalWidth === 180 && img.naturalHeight === 180; });
+  const internetCardText = await page.locator('#listLib details').first().textContent();
+  assert.doesNotMatch(internetCardText, /Demonstração 2D|Animação 2D|revisão técnica pendente/i);
+  await page.locator('#resetLib').click(); assert.equal(await page.locator('#total').innerText(), '743 de 743');
+  await page.locator('#filters select[aria-label="Músculo"]').selectOption('Bíceps');
+  const nBiceps = Number((await page.locator('#total').innerText()).split(' ')[0]); assert.ok(nBiceps > 0 && nBiceps < 743);
+  await page.locator('#resetLib').click(); await page.locator('#nextLib').click(); assert.equal(await page.locator('#pageLib').innerText(), '2 / 38');
+  await page.locator('#query').fill('zzzznaoexiste'); assert.equal(await page.locator('#total').innerText(), '0 de 743'); assert.equal(await page.locator('#pageLib').innerText(), '0 / 0');
+  await page.locator('#exitlib').click();
+  // Gamificação
+  assert.equal(await page.locator('#homeView img').count(), 0);
+  await page.locator('#xpChip').click(); await page.waitForTimeout(100);
+  assert.equal(await page.locator('#progressDialog').evaluate(el => el.open), true);
+  assert.equal(await page.locator('#progressMascot').isVisible(), true);
+  assert.match(await page.locator('#progressContent').innerText(), /Mascotes aparecem somente nesta área de gamificação/);
+  assert.match(await page.locator('#progressContent').innerText(), /Nível 1 · 0 XP/);
+  await page.locator('#progressClose').click();
+  // fecha e recarrega para conferir persistência do IMC
+  await page.locator('#imc').evaluate(el => el.close());
+  await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(250);
+  await page.locator('#openIMC').click(); await page.waitForTimeout(80);
+  assert.match(await page.locator('#imcHistory').innerText(), /75,5 kg/); assert.equal(await page.locator('#imcValue').innerText(), '24,65');
+  await finish(ctx);
+});
+
+// 8 — Anatomia: câmera, gestos, seleção e todas as regiões
+await test('anatomia 3D: zoom amplo, roda, botões, pan, pinça, rotação, reset, seleção/isolamento e regiões musculares', async () => {
+  const ctx = await openApp({}); const { page } = ctx;
+  assert.equal(await page.locator('#homeView img').count(), 0);
+  await page.locator('#openAnatomy').click(); await page.waitForTimeout(900);
+  assert.equal(await page.locator('#muscle3Ddialog').evaluate(el => el.open), true);
+  const st = () => page.evaluate(() => window.KrateusAnatomy.bigState());
+  let s = await st();
+  assert.equal(s.zoom, 1); assert.equal(await page.locator('#zoomLevel').innerText(), '1,0×');
+  const canvas = page.locator('#muscle3Dlarge');
+  const centerNow = async () => { await canvas.scrollIntoViewIfNeeded(); const b = await canvas.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  let [cx, cy] = await centerNow();
+  // roda (zoom amplo)
+  await page.mouse.move(cx, cy); await page.mouse.wheel(0, -700); await page.waitForTimeout(120);
+  s = await st(); assert.ok(s.zoom > 1.8 && s.zoom < 3.5, `roda: zoom=${s.zoom}`);
+  assert.notEqual(await page.locator('#zoomLevel').innerText(), '1,0×');
+  // botões +/−
+  const zAfterWheel = s.zoom;
+  await page.locator('#zoomIn').click(); await page.waitForTimeout(80); const zIn = (await st()).zoom; assert.ok(zIn > zAfterWheel);
+  await page.locator('#zoomOut').click(); await page.waitForTimeout(80); const zOut = (await st()).zoom; assert.ok(zOut < zIn);
+  // limites máx/mín (mouse precisa estar sobre o canvas após clicar nos botões)
+  [cx, cy] = await centerNow(); await page.mouse.move(cx, cy);
+  for (let i = 0; i < 18; i++) { await page.mouse.wheel(0, -800); }
+  await page.waitForTimeout(120); assert.equal((await st()).zoom, 5);
+  for (let i = 0; i < 30; i++) { await page.mouse.wheel(0, 800); }
+  await page.waitForTimeout(120); assert.equal((await st()).zoom, 0.8);
+  // reset real
+  await page.locator('#zoomReset').click(); await page.waitForTimeout(80);
+  s = await st(); assert.deepEqual([s.zoom, s.panX, s.panY, s.angle, s.pitch], [1, 0, 0, 0, 0]);
+  assert.equal(await page.locator('#zoomLevel').innerText(), '1,0×');
+  // rotação por arraste (não seleciona durante o arraste)
+  [cx, cy] = await centerNow();
+  await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx + 180, cy + 40, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(100);
+  s = await st(); assert.ok(s.angle > 1.5); assert.ok(Math.abs(s.pitch) > 0.05 && Math.abs(s.pitch) <= 1.15 + 1e-6); assert.equal(s.selected, -1);
+  await page.locator('#zoomReset').click(); await page.waitForTimeout(80); s = await st(); assert.ok(Math.abs(s.angle) < 1e-9 && Math.abs(s.pitch) < 1e-9);
+  // zoom + pan (Shift + arraste) e limites
+  [cx, cy] = await centerNow(); await page.mouse.move(cx, cy); await page.mouse.wheel(0, -700); await page.waitForTimeout(100);
+  await page.keyboard.down('Shift'); await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx + 90, cy + 60, { steps: 5 }); await page.mouse.up(); await page.keyboard.up('Shift');
+  await page.waitForTimeout(100); s = await st(); assert.ok(s.panX > 0.3 && s.panY < -0.2, `pan X=${s.panX} Y=${s.panY}`);
+  // limites de pan com zoom ~1.8
+  await page.keyboard.down('Shift'); await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx - 3000, cy - 3000, { steps: 6 }); await page.mouse.up(); await page.keyboard.up('Shift'); await page.waitForTimeout(80);
+  s = await st(); const maxX = (s.zoom - 1) * 1.85 + 0.25, maxY = (s.zoom - 1) * 3.5 + 0.25;
+  assert.ok(s.panX >= -maxX - 1e-6 && s.panX <= maxX + 1e-6); assert.ok(s.panY >= -maxY - 1e-6 && s.panY <= maxY + 1e-6);
+  // reset + pinça (dois dedos) com afastamento e arraste do ponto médio
+  await page.locator('#zoomReset').click(); await page.waitForTimeout(80);
+  await page.evaluate(() => {
+    const c = document.getElementById('muscle3Dlarge'), r = c.getBoundingClientRect();
+    const ev = (type, id, x, y) => c.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: r.left + x, clientY: r.top + y, bubbles: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
+    ev('pointerdown', 31, 170, 260); ev('pointerdown', 32, 340, 260);
+    ev('pointermove', 31, 135, 260); ev('pointermove', 32, 375, 260); // pinch out 170 -> 240 px (~1.41x)
+    ev('pointermove', 31, 170, 290); ev('pointermove', 32, 410, 290); // midpoint desloca (25,30)
+    ev('pointerup', 31, 170, 290); ev('pointerup', 32, 410, 290);
+  });
+  await page.waitForTimeout(120); s = await st();
+  assert.ok(s.zoom > 1.25, `pinça deve aumentar zoom (obtido ${s.zoom})`); assert.ok(s.panX !== 0 && s.panY !== 0, 'pinça com dois dedos também desloca');
+  // reset; vistas laterais/traseira
+  await page.locator('#zoomReset').click(); await page.waitForTimeout(80);
+  await page.locator('#muscle3Dright').click(); assert.ok(Math.abs((await st()).angle - Math.PI / 2) < 1e-6);
+  await page.locator('#muscle3Dback').click(); assert.ok(Math.abs((await st()).angle - Math.PI) < 1e-6);
+  await page.locator('#muscle3Dleft').click(); assert.ok(Math.abs((await st()).angle + Math.PI / 2) < 1e-6);
+  await page.locator('#muscle3Dfront').click(); assert.equal((await st()).angle, 0);
+  // toque simples em um músculo deve selecionar e permitir isolar/limpar
+  let pickedName = null;
+  await canvas.scrollIntoViewIfNeeded(); const tbox = await canvas.boundingBox();
+  outerPick: for (const dxf of [-0.05, 0.05, -0.08, 0.08]) {
+    for (const fy of [0.35, 0.38, 0.58, 0.60, 0.33]) {
+      await page.mouse.click(tbox.x + tbox.width * (0.5 + dxf), tbox.y + tbox.height * fy); await page.waitForTimeout(100);
+      if (await page.locator('#isolateMuscle').isVisible()) { pickedName = await page.locator('#musclePickedName').innerText(); break outerPick; }
+    }
+  }
+  assert.ok(pickedName && pickedName.length > 2, 'toque simples deve identificar um músculo e exibir Isolar');
+  assert.equal(await page.locator('#isolateMuscle').isVisible(), true);
+  await page.locator('#isolateMuscle').click(); await page.waitForTimeout(60);
+  assert.equal(await page.locator('#isolateMuscle').getAttribute('aria-pressed'), 'true'); assert.equal(await page.locator('#isolateMuscle').innerText(), 'Mostrar todos');
+  await page.locator('#clearMuscle').click(); await page.waitForTimeout(60);
+  assert.equal(await page.locator('#isolateMuscle').isHidden(), true);
+  // transparência
+  await page.locator('#bodyOpacity').fill('25'); await page.waitForTimeout(80); assert.ok(Math.abs((await st()).bodyAlpha - 0.25) < 0.01);
+  await page.locator('#focus3D').click(); await page.waitForTimeout(60); assert.equal(await page.locator('#focus3D').getAttribute('aria-pressed'), 'false');
+  await page.locator('#focus3D').click();
+  // Boneco 3D estático: principal vermelho, secundário laranja, sem pulso automático
+  await page.locator('#muscle3Dclose').click(); await page.waitForTimeout(30);
+  await page.evaluate(() => window.KrateusAnatomy.open({ name: 'Círculos com os braços', primary: ['Ombros'], secondary: ['Trapézio'] }, 'male'));
+  await page.waitForFunction(() => document.querySelector('#muscle3Dlarge')?.dataset.status === 'ready');
+  await page.waitForTimeout(150);
+  const legendColors = await page.evaluate(() => [...document.querySelectorAll('#muscle3Dlegend span')].map(s => ({ text: s.textContent, color: getComputedStyle(s.querySelector('i')).backgroundColor })));
+  assert.ok(legendColors.some(x => /Principal/.test(x.text) && x.color === 'rgb(255, 56, 77)'), 'principal deve ser vermelho: ' + JSON.stringify(legendColors));
+  assert.ok(legendColors.some(x => /Secundário/.test(x.text) && x.color === 'rgb(255, 172, 69)'), 'secundário deve ser laranja: ' + JSON.stringify(legendColors));
+  const staticShot1 = await canvas.screenshot(); await page.waitForTimeout(450); const staticShot2 = await canvas.screenshot();
+  assert.ok(staticShot1.equals(staticShot2), 'canvas 3D deve permanecer estático (sem pulso/rotação automática)');
+  // todas as regiões musculares: abre a anatomia com exercícios representativos de cada grupo e confere o estado/realidade
+  const reps = await page.evaluate(() => {
+    const eng = window.KrateusApp.engine; const groups = ['Peito','Costas','Ombros','Bíceps','Tríceps','Abdômen','Quadríceps','Posteriores','Glúteos','Panturrilhas'];
+    return groups.map(g => { const a = eng.records.find(r => r.strength && r.groups.includes(g)); return { group: g, name: a.name, primary: a.primary, secondary: a.secondary }; });
+  });
+  for (const rep of reps) {
+    await page.locator('#muscle3Dclose').click(); await page.waitForTimeout(30);
+    await page.evaluate(r => window.KrateusAnatomy.open(r, 'female'), rep);
+    await page.waitForTimeout(80);
+    const cur = await st();
+    assert.deepEqual(cur.primary, rep.primary, `região ${rep.group}`);
+    assert.equal(cur.profile, 'female'); assert.equal(await page.locator('#muscle3Dunavailable').isHidden(), true);
+    assert.ok((await page.locator('#muscle3Dcanvas'.replace('canvas','large')).getAttribute('data-status')) === 'ready' || (await page.locator('#muscle3Dlarge').getAttribute('data-status')) === null);
+  }
+  await page.locator('#muscle3Dclose').click();
+  await finish(ctx);
+});
+
+// 9 — Migração legada
+await test('migração v15/v20: backup integral, marks, IMC, XP, preferências e nenhuma falta retroativa', async () => {
+  const rawSeed = { model: 'female', n: 0, log: [{ name: 'Rosca com halteres', unit: 'kg por halter', j: 0, s: 1, k: 10, r: 12, d: '09/12/2026' }], marks: { '2026-12-09': true }, imc: [{ kg: 70, height: 1.65, age: 'adult', bmi: 25.711, date: '2026-12-09T12:00:00.000Z' }], sound: false };
+  const ctx = await openApp({ time: T(2026, 12, 25), rawSeed });
+  const { page } = ctx;
+  assert.equal(await page.locator('dialog[open]').count(), 0, 'sem boas-vindas');
+  const st = await stateOf(page);
+  assert.equal(st.anatomyModel, 'female'); assert.equal(st.trainingTemplate, 'female'); assert.equal(st.xp, 10); assert.equal(st.imc.length, 1);
+  assert.equal(st.legacyMarks['2026-12-09'], true); assert.equal(st.sound, false);
+  const backup = await page.evaluate(() => JSON.parse(localStorage.getItem('kfsetsV8:pre-v21')));
+  assert.deepEqual(backup, rawSeed, 'estado legado preservado integralmente antes da migração');
+  assert.equal(await page.locator('#xpText').innerText(), '10 XP');
+  const days = await calendarMap(page);
+  assert.match(days['2026-12-09'], /\bst-done\b/, 'registro legado aparece concluído');
+  assert.equal(Object.values(days).filter(c => /\bst-missed\b/.test(c)).length, 0, 'sem faltas retroativas');
+  assert.ok(!/\bst-missed\b/.test(days['2026-12-01'])); assert.ok(!/\bst-missed\b/.test(days['2026-12-24']));
+  assert.equal(await page.locator('#dayDetails h2').innerText(), 'Glúteos e abdômen');
+  assert.match(await page.locator('#dayDetails').innerText(), /Disponível para iniciar/);
+  // migração preserva perfil/anatomia feminina e não cria seletor de anatomia
+  assert.equal(await page.locator('#anatMale, #anatFemale, .anatomy-seg').count(), 0, 'seletor de anatomia removido');
+  const st2 = await stateOf(page); assert.equal(st2.anatomyModel, 'female'); assert.equal(st2.trainingTemplate, 'female');
+  assert.equal(st2.profile.gender, 'female'); assert.equal(st2.auth.signedIn, true); assert.equal(st2.auth.legacy, true);
+  // IMC legado continua no histórico
+  await page.locator('#openIMC').click(); await page.waitForTimeout(80);
+  assert.match(await page.locator('#imcHistory').innerText(), /70 kg/); assert.match(await page.locator('#imcHistory').innerText(), /IMC 25,71/);
+  await page.locator('#imcClose').click();
+  // gamificação preserva registro legado
+  await page.locator('#xpChip').click(); await page.waitForTimeout(80);
+  assert.match(await page.locator('#progressContent').innerText(), /Registros anteriores preservados: 1 série/);
+  await page.locator('#progressClose').click();
+  await finish(ctx);
+});
+
+// 10 — Mobile
+await test('mobile 390x844: home, execução, plano, biblioteca e IMC sem overflow e utilizáveis', async () => {
+  const ctx = await openApp({ time: T(2026, 12, 9), viewport: { width: 390, height: 844 } });
+  const { page, errors } = ctx;
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(await overflow() <= 1, 'overflow no home');
+  await page.locator('#openPlan').click(); await page.waitForTimeout(80);
+  assert.ok(await page.locator('#planDialog').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await page.locator('#planClose').click();
+  await page.locator('#openlib').click(); await page.waitForTimeout(150);
+  assert.ok(await overflow() <= 1, 'overflow na biblioteca'); await page.locator('#exitlib').click();
+  await page.locator('#openIMC').click(); await page.waitForTimeout(80);
+  assert.ok(await page.locator('#imc').evaluate(el => el.scrollWidth <= el.clientWidth + 1)); await page.locator('#imcClose').click();
+  await page.locator('#dayDetails [data-action="start-session"]').click(); await page.waitForTimeout(500);
+  assert.ok(await overflow() <= 1, 'overflow na execução');
+  assert.equal(await page.locator('#dock').isHidden(), true, 'dock oculto durante execução');
+  assert.ok(await page.locator('#nameEx').isVisible());
+  await page.locator('#execSound').uncheck(); await submitSet(page, '20', '8'); assert.equal(await isRestOpen(page), true);
+  await jsClick(page.locator('#restSkip')); await page.waitForTimeout(80);
+  await page.locator('#execBack').click(); await page.waitForTimeout(200);
+  assert.ok(await overflow() <= 1, 'overflow no retorno');
+  assert.equal(await page.locator('#activeBanner').isVisible(), true);
+  assert.deepEqual(errors, []);
+  await finish(ctx);
+});
+
+await browser.close();
+const report = { ranAt: new Date().toISOString(), appUrl: APP_URL, results, passed: results.filter(r => r.ok).length, failed: results.filter(r => !r.ok).length };
+fs.writeFileSync(path.join(root, 'reports/e2e-v21.json'), JSON.stringify(report, null, 2));
+console.log(`\nE2E v21: ${report.passed} passaram, ${report.failed} falharam`);
+process.exit(report.failed ? 1 : 0);

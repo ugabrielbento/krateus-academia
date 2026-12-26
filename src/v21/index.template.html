@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#02091a">
+<title>KRATEUS FIT • Versão 21 – Hipertrofia</title>
+<style>/*__V20_CSS__*/</style>
+<style>/*__APP_CSS__*/</style>
+</head>
+<body>
+<section id="authView" class="view gate-view" hidden aria-label="Entrar ou criar conta">
+  <div class="auth-card card">
+    <div class="auth-brand">KRATEUS <i>FIT</i><small>CRATEÚS ACADEMIA</small></div>
+    <h1 id="authTitle">Entrar na sua conta</h1>
+    <p id="authLead" class="gate-lead"></p>
+    <form id="loginForm" class="auth-form" novalidate hidden>
+      <label for="loginId">CPF, usuário ou e-mail</label>
+      <input id="loginId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Ex.: 123.456.789-00, usuario ou nome@email.com">
+      <label for="loginPass">Senha</label>
+      <input id="loginPass" type="password" autocomplete="current-password" placeholder="Sua senha">
+      <small id="loginAccountHint" class="plan-help"></small>
+      <p id="loginError" class="form-error" role="alert"></p>
+      <button type="submit" class="primary">Entrar</button>
+    </form>
+    <form id="signupForm" class="auth-form" novalidate hidden>
+      <label for="signupId">CPF, usuário ou e-mail</label>
+      <input id="signupId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Ex.: 123.456.789-00, usuario ou nome@email.com">
+      <label for="signupPass">Senha (mínimo 6 caracteres)</label>
+      <input id="signupPass" type="password" autocomplete="new-password" placeholder="Crie uma senha">
+      <label for="signupPass2">Confirmar senha</label>
+      <input id="signupPass2" type="password" autocomplete="new-password" placeholder="Repita a senha">
+      <p id="signupError" class="form-error" role="alert"></p>
+      <button type="submit" class="primary">Criar conta e continuar</button>
+    </form>
+    <p class="auth-note">Conta local e offline neste dispositivo: os dados ficam salvos somente neste navegador. A senha é guardada como hash; não há recuperação por e-mail.</p>
+  </div>
+</section>
+
+<section id="onboardingView" class="view gate-view" hidden aria-label="Cadastro rápido do treino">
+  <div class="auth-card onboarding-card card">
+    <div class="auth-brand">KRATEUS <i>FIT</i><small>CADASTRO RÁPIDO</small></div>
+    <h1>Vamos montar seu treino</h1>
+    <p class="gate-lead">Responda 4 perguntas rápidas. O app cruza suas respostas com regras fixas — sem IA — e monta sua divisão semanal.</p>
+    <form id="onboardingForm" class="onboarding-form" novalidate>
+      <fieldset>
+        <legend>1. Você é</legend>
+        <div class="choice-grid two">
+          <label class="choice-card"><input type="radio" name="onboardGender" value="male"><span><b>Homem</b><small>Mais foco em membros superiores</small></span></label>
+          <label class="choice-card"><input type="radio" name="onboardGender" value="female"><span><b>Mulher</b><small>Mais foco em glúteos e membros inferiores</small></span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>2. O que você planeja?</legend>
+        <div class="choice-grid">
+          <label class="choice-card"><input type="radio" name="onboardGoal" value="muscle" checked><span><b>Ganhar massa muscular</b><small>Hipertrofia com progressão de cargas</small></span></label>
+          <label class="choice-card"><input type="radio" name="onboardGoal" value="fat_loss"><span><b>Emagrecer com saúde</b><small>Força e constância, sem promessas milagrosas</small></span></label>
+          <label class="choice-card" id="goalGlutesCard"><input type="radio" name="onboardGoal" value="glutes"><span><b>Glúteos e pernas em destaque</b><small>Prioridade extra para glúteos nos dias de inferiores</small></span></label>
+        </div>
+      </fieldset>
+      <div class="two-col">
+        <fieldset>
+          <legend>3. Seu nível hoje</legend>
+          <select id="onboardLevel" class="plan-select" aria-label="Nível de experiência"><option value="beginner">Iniciante</option><option value="intermediate" selected>Intermediário</option><option value="advanced">Avançado</option></select>
+        </fieldset>
+        <fieldset>
+          <legend>4. Onde vai treinar</legend>
+          <select id="onboardEquipment" class="plan-select" aria-label="Equipamentos disponíveis"><option value="academy" selected>Academia completa</option><option value="home">Em casa (sem máquinas/polias)</option></select>
+        </fieldset>
+      </div>
+      <p id="onboardingError" class="form-error" role="alert"></p>
+      <button type="submit" class="primary">Montar meu treino</button>
+    </form>
+    <p class="auth-note">Depois você poderá ajustar nível, equipamentos, limitações e ênfase em “Ajustar plano”.</p>
+  </div>
+</section>
+
+<main class="app-main" id="appMain" hidden>
+  <header class="app-header">
+    <button class="brand" id="brandHome" type="button" aria-label="KRATEUS FIT — ir para o calendário">KRATEUS <i>FIT</i></button>
+    <div class="header-actions">
+      <button class="xp-chip" id="xpChip" type="button" aria-label="Progresso e gamificação"><span id="xpText">0 XP</span></button>
+      <button class="ghost compact logout-btn" id="logoutBtn" type="button" aria-label="Sair da conta">Sair</button>
+    </div>
+  </header>
+
+  <section id="homeView" class="view" aria-label="Calendário de treinos">
+    <div id="activeBanner" class="active-banner" hidden></div>
+    <div class="home-grid">
+      <section class="card calendar-card" aria-labelledby="calTitle">
+        <div class="cal-head">
+          <div><em>SEU TREINO DE HIPERTROFIA</em><h1 id="calTitle">Calendário</h1></div>
+          <div class="cal-nav">
+            <button id="calPrev" type="button" aria-label="Mês anterior">‹</button>
+            <button id="calToday" type="button">Hoje</button>
+            <button id="calNext" type="button" aria-label="Próximo mês">›</button>
+          </div>
+        </div>
+        <div id="monthLabel" class="month-label"></div>
+        <div class="weekdays" aria-hidden="true"><span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span></div>
+        <div id="calendarGrid" class="cal-grid" role="group" aria-label="Dias do mês"></div>
+        <div class="cal-legend" aria-label="Legenda">
+          <span><i class="legend-dot" style="background:#154780"></i>Previsto</span>
+          <span><i class="legend-dot" style="background:#117e55"></i>Concluído</span>
+          <span><i class="legend-dot" style="background:#ffca42"></i>Em andamento</span>
+          <span><i class="legend-dot" style="background:#f3f7fc"></i>Descanso</span>
+          <span><i class="legend-dot" style="background:#b62a3e"></i>Falta</span>
+        </div>
+        <p class="mini-muted" style="margin:2px 0 0">Datas anteriores ao primeiro treino ficam neutras e não contam como falta. O descanso é opcional: você pode escolher um treino sugerido para o dia de descanso.</p>
+        <p id="calPreview" aria-live="polite"></p>
+      </section>
+      <section id="dayDetails" class="card day-card" aria-live="polite"></section>
+    </div>
+
+    <section class="card next-card" aria-labelledby="nextTitle">
+      <div class="between"><h2 id="nextTitle">Próximos treinos</h2><small class="mini-muted">Toque para consultar no calendário</small></div>
+      <div id="nextWorkouts"></div>
+    </section>
+
+    <section class="card plan-bar" aria-label="Plano de hipertrofia">
+      <div><b id="planSummary">Plano de hipertrofia</b><small id="planCycleInfo"></small><small id="planPendingNote" hidden></small></div>
+      <button id="openPlan" class="ghost" type="button">Ajustar plano</button>
+    </section>
+    <p class="day-note" style="margin:10px 0 6px;font-size:12px;color:#b7cbe4">O treino semanal é montado a partir do seu cadastro. Escolha um dia no calendário e toque em <b>Iniciar treino</b>.</p>
+  </section>
+
+  <section id="executionView" class="view" aria-label="Execução do treino" hidden>
+    <div class="exec-top">
+      <button id="execBack" class="ghost" type="button">‹ Calendário</button>
+      <div class="exec-heading"><em id="execDate"></em><h1 id="execTitle"></h1><small id="execGroups"></small></div>
+      <label class="sound-mini"><input type="checkbox" id="execSound" checked> Som</label>
+    </div>
+    <div id="execContent">
+      <div class="stage-card">
+        <div class="stage-cell">
+          <b>Anatomia 3D</b>
+          <canvas id="muscle3Dmini" aria-label="Modelo anatômico interativo tridimensional"></canvas>
+          <p id="muscle3DminiError" hidden role="status">O modelo 3D não pôde ser carregado neste navegador.</p>
+          <button id="muscle3Dopen" type="button">Ampliar 3D</button>
+        </div>
+        <div class="stage-cell">
+          <b>Execução</b>
+          <div id="demoBox"></div>
+          <small id="demoNote"></small>
+        </div>
+      </div>
+      <div class="exec-meta">
+        <div class="between"><span id="exCounter"></span><span id="setCounter"></span></div>
+        <progress id="execProgress" max="18" value="0" aria-label="Progresso geral do treino"></progress>
+        <div class="between"><small id="execCycle"></small><small id="execRir"></small></div>
+      </div>
+      <article class="exercise-card" aria-labelledby="nameEx">
+        <div class="between"><em id="exStep"></em><span id="exTag" class="chip subtle"></span></div>
+        <h2 id="nameEx"></h2>
+        <p id="muscle"></p>
+        <small id="assist"></small>
+        <div id="exPrescription"></div>
+        <button id="swapExerciseBtn" class="ghost" type="button">Trocar exercício</button>
+        <div id="setIndicators" role="group" aria-label="Séries do exercício"></div>
+        <div id="editNotice" class="edit-notice" hidden>Corrigindo <b id="editSetLabel"></b> <button id="cancelEdit" type="button">Cancelar</button></div>
+        <p id="exerciseDoneNote" hidden>Exercício concluído. Toque em uma série concluída para corrigir a carga ou as repetições, ou avance para o próximo exercício.</p>
+        <form id="setForm" novalidate>
+          <div class="input-grid">
+            <label for="load">Carga (kg)<input id="load" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 20"><small id="loadHint" class="field-hint"></small></label>
+            <label for="reps">Repetições<input id="reps" type="number" inputmode="numeric" min="1" step="1" placeholder="Ex.: 10"></label>
+          </div>
+          <div id="suggestion" class="suggestion" hidden></div>
+          <p id="setError" class="form-error" role="alert"></p>
+          <button id="completeSetBtn" class="primary" type="submit">Concluir série</button>
+        </form>
+        <p id="saved" aria-live="polite"></p>
+        <details id="explainer"><summary>Como fazer</summary><div id="how"></div></details>
+        <div class="exercise-nav">
+          <button id="prevExercise" class="ghost" type="button">‹ Anterior</button>
+          <button id="nextExercise" class="ghost" type="button">Próximo ›</button>
+        </div>
+      </article>
+    </div>
+    <section id="sessionDone" class="card session-done" hidden></section>
+  </section>
+</main>
+
+<nav id="dock" aria-label="Navegação principal">
+  <button id="navHome" type="button" class="active" aria-current="page">Início</button>
+  <button id="openlib" type="button">Biblioteca</button>
+  <button id="openAnatomy" type="button">Anatomia 3D</button>
+  <button id="openIMC" type="button">IMC</button>
+</nav>
+
+<!-- Plano de hipertrofia -->
+<dialog id="planDialog" aria-labelledby="planTitle">
+  <div class="row"><div><em>PLANO DE HIPERTROFIA</em><h2 id="planTitle">Ajustar plano</h2></div><button id="planClose" type="button" aria-label="Fechar">×</button></div>
+  <form id="planForm" class="plan-form" novalidate>
+    <fieldset>
+      <legend>Divisão de treino · 5 dias/semana</legend>
+      <div class="seg-options">
+        <label><input type="radio" name="planTemplate" value="male" checked> <span>Masculina</span></label>
+        <label><input type="radio" name="planTemplate" value="female"> <span>Feminina</span></label>
+      </div>
+      <small class="plan-help" id="templateDescription"></small>
+      <div id="templateDays"></div>
+    </fieldset>
+    <fieldset>
+      <legend>Nível de experiência e equipamentos disponíveis</legend>
+      <label class="plan-help" for="planLevel" style="margin:0 0 4px;display:block">Nível de experiência</label>
+      <select id="planLevel" class="plan-select"><option value="beginner">Iniciante</option><option value="intermediate">Intermediário</option><option value="advanced">Avançado</option></select>
+      <label class="plan-help" for="planEquipment" style="margin:10px 0 4px;display:block">Equipamentos disponíveis</label>
+      <select id="planEquipment" class="plan-select"><option value="academy">Academia completa</option><option value="home">Em casa (sem máquinas/polias)</option></select>
+      <small class="plan-help">O nível ajusta faixas de repetições, RIR e séries extras em compostos no avançado. Volume e intensidade não são definidos pelo sexo. Em casa usamos pesos livres, elásticos, acessórios e peso corporal.</small>
+    </fieldset>
+    <div id="emphasisWrap" hidden>
+      <label class="check-line"><input type="checkbox" id="planEmphasis"> <span>Ênfase extra em glúteos e membros inferiores</span></label>
+      <small class="plan-help" style="margin-left:24px;display:block">Adiciona 1 exercício de glúteos em cada dia de membros inferiores, sem retirar exercícios dos membros superiores.</small>
+    </div>
+    <fieldset>
+      <legend>Limitações individuais (opcional)</legend>
+      <div class="checks">
+        <label><input type="checkbox" class="plan-limit" value="shoulder"> <span>Ombro sensível</span></label>
+        <label><input type="checkbox" class="plan-limit" value="knee"> <span>Joelho sensível</span></label>
+        <label><input type="checkbox" class="plan-limit" value="lowerBack"> <span>Coluna/lombar sensível</span></label>
+      </div>
+      <small class="plan-help">Filtro conservador de exercícios; não substitui avaliação médica ou fisioterapêutica. Combinações muito restritivas podem reduzir o número de exercícios disponíveis para o grupo, o que será avisado na ficha.</small>
+    </fieldset>
+    <div id="planScopeNote"></div>
+    <div class="plan-actions">
+      <button type="button" id="planCancel" class="ghost">Cancelar</button>
+      <button type="submit" class="primary">Salvar ajustes</button>
+    </div>
+    <p class="cref-note">Fichas de hipertrofia provisórias, fundamentadas em evidências científicas e sujeitas a validação por profissional de Educação Física registrado no CREF antes de disponibilização comercial. Não é prescrição médica nem substitui acompanhamento profissional.</p>
+  </form>
+</dialog>
+
+<!-- Progresso / gamificação (mascotes somente aqui) -->
+<dialog id="progressDialog" aria-labelledby="progressTitle">
+  <div class="row"><div><em>GAMIFICAÇÃO</em><h2 id="progressTitle">Progresso e conquistas</h2></div><button id="progressClose" type="button" aria-label="Fechar">×</button></div>
+  <div id="progressContent"></div>
+</dialog>
+
+<!-- Resumo de treino concluído -->
+<dialog id="summaryDialog" aria-labelledby="summaryTitle">
+  <div class="row"><div><em>HISTÓRICO</em><h2 id="summaryTitle">Resumo do treino</h2></div><button id="summaryClose" type="button" aria-label="Fechar">×</button></div>
+  <div id="summaryContent"></div>
+</dialog>
+
+<!-- Troca de exercício da sessão -->
+<dialog id="swapDialog" aria-labelledby="swapTitle">
+  <div class="row"><div><em>ALTERNATIVA</em><h2 id="swapTitle">Trocar exercício</h2></div><button id="swapClose" type="button" aria-label="Fechar">&times;</button></div>
+  <p id="swapMsg" class="muted"></p>
+  <div id="swapList"></div>
+</dialog>
+
+<!-- Cronômetro de descanso -->
+<dialog id="restDialog" aria-labelledby="restTitle">
+  <div class="row" style="justify-content:center;border:0;padding:0;margin:0"><div style="text-align:center"><em>DESCANSO</em><h2 id="restTitle">Cronômetro</h2></div></div>
+  <p id="restNext">Próxima série</p>
+  <output id="restOutput" style="--p:100%">01:30</output>
+  <p id="restMsg">Descanso entre séries</p>
+  <div class="row"><button id="restPlus" type="button" class="ghost">+15 s</button><button id="restSkip" type="button" class="primary">Pular descanso</button></div>
+</dialog>
+
+<!-- Calculadora de IMC (preservada da v20) -->
+<dialog id="imc" aria-labelledby="imcTitle">
+  <div class="row"><h2 id="imcTitle">Calculadora de IMC</h2><button type="button" id="imcClose" aria-label="Fechar">×</button></div>
+  <p>Guarde suas medidas e acompanhe seu histórico.</p>
+  <form id="imcForm" novalidate>
+    <label for="imcKg">Peso (kg)</label><input id="imcKg" type="text" inputmode="decimal" placeholder="Ex.: 75,5" required>
+    <label for="imcHeight">Altura (m ou cm)</label><input id="imcHeight" type="text" inputmode="decimal" placeholder="Ex.: 1,75 ou 175" required>
+    <label for="imcAge">Faixa etária</label>
+    <select id="imcAge"><option value="adult">20 a 59 anos</option><option value="older">60 anos ou mais</option><option value="other">Menor de 20 anos ou gestação</option></select>
+    <button class="primary" type="submit" style="width:100%">Calcular e salvar</button>
+  </form>
+  <section id="imcResult" hidden aria-live="polite"><small>Seu IMC</small><h2 id="imcValue"></h2><p id="imcCategory"></p></section>
+  <p id="imcError" role="alert" style="color:#ffaaa6"></p>
+  <details open><summary>Histórico de medidas</summary><div id="imcHistory"></div></details>
+  <p>IMC é uma medida de triagem, não mede gordura corporal nem distingue músculos de gordura. A interpretação pode variar em atletas, gestantes, crianças e adolescentes.</p>
+  <p><a href="https://abeso.org.br/calculadora-imc/" target="_blank" rel="noopener">Referência ABESO</a> · <a href="https://bvsms.saude.gov.br/bvs/publicacoes/orientacoes_coleta_analise_dados_antropometricos.pdf" target="_blank" rel="noopener">Ministério da Saúde</a></p>
+</dialog>
+
+<!-- Biblioteca dos 897 exercícios (preservada, sem visualizador 3D) -->
+<dialog id="lib" aria-labelledby="libTitle">
+  <nav class="row"><em>KRATEUS FIT · CATÁLOGO</em><button id="exitlib" type="button">Voltar ao treino</button></nav>
+  <h2 id="libTitle">Biblioteca de exercícios</h2>
+  <small id="libMeta">897 exercícios</small>
+  <input id="query" type="search" placeholder="Exercício, músculo ou equipamento" aria-label="Buscar exercícios">
+  <div id="filters"></div>
+  <div class="row"><b id="total" aria-live="polite"></b><button id="resetLib" type="button">Limpar filtros</button></div>
+  <p>Alertas indicam dados ausentes, imagens repetidas ou medidas a conferir. A revisão humana das instruções permanece pendente. Nenhum visualizador 3D é usado aqui; os GIFs de execução ficam em área separada.</p>
+  <div id="listLib"></div>
+  <div class="row"><button id="prevLib" type="button">Anterior</button><small id="pageLib"></small><button id="nextLib" type="button">Próxima</button></div>
+  <p><a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">Fonte e licença dos dados</a> · Textos traduzidos automaticamente com correções de termos, sujeitos a erros. GIFs da internet: © Gym visual — gymvisual.com (uso local acadêmico, sem redistribuição pública); nenhuma imagem genérica preenche lacunas.</p>
+</dialog>
+
+<!-- Anatomia 3D interativa (preservada da v20; câmera corrigida no runtime) -->
+<dialog id="muscle3Ddialog" aria-labelledby="muscle3Dname">
+  <div class="row"><div><em>ANATOMIA 3D · POSIÇÃO ANATÔMICA</em><h2 id="muscle3Dname"></h2></div><button id="muscle3Dclose" type="button" aria-label="Fechar">×</button></div>
+  <canvas id="muscle3Dlarge" aria-label="Modelo anatômico tridimensional giratório com zoom e deslocamento"></canvas>
+  <p id="muscle3Dunavailable" hidden>Não foi possível exibir o 3D neste navegador.</p>
+  <div class="anatomy-views"><button id="muscle3Dfront" type="button">Frente</button><button id="muscle3Dright" type="button">Direita</button><button id="muscle3Dback" type="button">Costas</button><button id="muscle3Dleft" type="button">Esquerda</button></div>
+  <div class="anatomy-tools"><button id="zoomOut" type="button" aria-label="Diminuir aproximação">−</button><button id="zoomIn" type="button" aria-label="Aumentar aproximação">+</button><button id="zoomReset" type="button">Ajustar</button><button id="focus3D" type="button" aria-pressed="true">Foco muscular</button></div>
+  <div class="gesture-hint"><b id="zoomLevel">1,0×</b> Arraste para girar 360° · roda ou pinça para zoom · Shift, botão direito ou 2 dedos para mover · toque simples identifica o músculo · duplo clique restaura</div>
+  <div class="opacity-control"><label for="bodyOpacity">Opacidade do corpo</label><input id="bodyOpacity" type="range" min="12" max="100" value="56" aria-label="Opacidade das regiões neutras"><span id="bodyOpacityValue">56%</span></div>
+  <div id="musclePicked" data-active="false" aria-live="polite"><div><b id="musclePickedName">Toque em um músculo para identificá-lo.</b><small id="musclePickedMeta"></small></div><button id="isolateMuscle" type="button" aria-pressed="false" hidden>Isolar</button><button id="clearMuscle" type="button" aria-label="Limpar seleção" hidden>×</button></div>
+  <div id="muscle3Dlegend"></div>
+  <p>Toque para identificar ou isolar um músculo. Gire 360°, aproxime com zoom amplo e mova o modelo ampliado para explorar qualquer região. A textura das fibras é ilustrativa; o destaque não mede a ativação individual.</p>
+  <details class="anatomyCredit"><summary>Créditos do modelo anatômico</summary>human-muscle-rig © 2026 Robin Neubauer, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Adaptado de <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/" target="_blank" rel="noopener">BodyParts3D</a>, © The Database Center for Life Science, CC BY 4.0. Alterações: agrupamento e recoloração muscular, compactação, refinamento de superfícies, textura ilustrativa, cálculo de oclusão ambiental, identificação dos músculos em português e remoção de estruturas do assoalho pélvico.</details>
+</dialog>
+
+<div id="cheer" hidden role="status" aria-live="polite"></div>
+<noscript>O KRATEUS FIT precisa de JavaScript para funcionar offline neste navegador.</noscript>
+
+<script>/*__DATA__*/</script>
+<script>/*__ENGINE__*/</script>
+<script>/*__ANATOMY__*/</script>
+<script>/*__LIBRARY__*/</script>
+<script>/*__APP__*/</script>
+</body>
+</html>
