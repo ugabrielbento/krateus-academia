@@ -1,6 +1,28 @@
 # Mídia, licenças e catálogo de animações
 
-## Resumo real
+## Estado atual em 26/12/2026 (v21)
+
+- **Catálogo ativo: 743 exercícios** (Força 584 + Levantamento básico 38 + Alongamento 121). Foram removidos 154 exercícios fora da musculação de academia: Aeróbico (35), Pliometria (63), Provas de força (21) e Levantamento olímpico (35). Alongamentos mantidos por decisão do responsável.
+- **743 de 743 exercícios ativos com GIF**:
+  - 431 GIFs Gym visual via `hasaneyldrm/exercises-dataset` (180×180, 10 fps; correspondência canônica/alias; crédito © Gym visual — https://gymvisual.com/);
+  - **3 GIFs 2D da internet** para os kettlebells (substituindo os antigos vídeos 3D do brickgym): Kettlebell Halo da ExerciseGIF (GIF 2D animado 480×480, 15 fps, 28 quadros, 1,87 s, com marca-d'água); Kettlebell Halo with Overhead Extension e Kettlebell Overhead Triceps Extension do PasteLift (ilustração 2D em 2 quadros início/fim, 352×352, 1 s cada, loop);
+  - 3 GIFs originais aprovados preservados (Dumbbell Bicep Curl, Triceps Pushdown, Wide-Grip Lat Pulldown; 352×352). O `Leg_Press` original foi substituído pelo GIF da internet (`sled 45° leg press`) por causa do joelho afundando no fim; o arquivo original permanece preservado localmente;
+  - 306 GIFs montados a partir do par de fotos inicial/final (`0.jpg`/`1.jpg`) do próprio free-exercise-db (180×180, 2 quadros, 1 s cada, loop), para exercícios sem GIF na internet.
+  - **0 GIFs/vídeos 3D de execução e 0 animações vetoriais de fallback no catálogo ativo** (os 20 fallbacks vetoriais de Aeróbicos saíram com o filtro; os 3 kettlebells restantes agora usam mídia 2D da internet). No manifesto: `internetVideoGif: 0`, `internet2dGif: 3`.
+- **Kettlebells em 2D — fontes e licenças**:
+
+| ID | Arquivo | Fonte / página | Formato | Licença / observação |
+|---|---|---|---|---|
+| `Kettlebell_Halo` | `assets/generated/gif-internet/Kettlebell_Halo.gif` | ExerciseGIF — `https://exercisegif.com/gifs/kettlebell-halo/kettlebell-halo-male.gif` (página `https://exercisegif.com/kettlebell-halo-gif`) | GIF 2D animado 480×480, 15 fps, 28 quadros, 1,87 s, loop, marca-d'água ExerciseGIF | Licença comercial não adquirida; preview com marca-d'água; uso local acadêmico, sem redistribuição pública nem compartilhamento como acervo |
+| `Kettlebell_Halo_With_Overhead_Extension` | `assets/generated/gif-internet/Kettlebell_Halo_With_Overhead_Extension.gif` | PasteLift — `https://get.pastelift.com/images/exercises/kettlebell-halo-with-overhead-extension-1.webp` + `-2.webp` (página `https://get.pastelift.com/exercises/kettlebell-halo-with-overhead-extension`) | Ilustração 2D em 2 quadros (giro atrás da cabeça → extensão acima), 352×352, 1 s cada, loop | Licença de imagem não declarada explicitamente na página; uso local acadêmico, sem redistribuição pública; confirmar antes de publicar |
+| `Kettlebell_Overhead_Triceps_Extension` | `assets/generated/gif-internet/Kettlebell_Overhead_Triceps_Extension.gif` | PasteLift — `https://get.pastelift.com/images/exercises/kettlebell-overhead-triceps-extension-1.webp` + `-2.webp` (página `https://get.pastelift.com/exercises/kettlebell-overhead-triceps-extension`) | Ilustração 2D em 2 quadros (kettlebell atrás da cabeça → braços estendidos), 352×352, 1 s cada, loop | Licença de imagem não declarada explicitamente na página; uso local acadêmico, sem redistribuição pública; confirmar antes de publicar |
+
+- Fontes/licenças em geral: uso local acadêmico, sem redistribuição pública. Créditos © Gym visual, © ExerciseGIF e © PasteLift ficam no rodapé da biblioteca, em `data/gifs-internet.json` e em `data/controle-897.csv` (as 154 linhas removidas estão marcadas como “Removido do catálogo”).
+- Os arquivos 3D antigos do brickgym em `reports/leg-press/` são histórico de diagnóstico e não são referenciados pelo manifesto nem embutidos no build.
+- Manifesto: `data/gifs-internet.json`; relatórios: `reports/gif-internet-report.json`, `reports/gif-missing-report.json`, `reports/gif-fallback-report.json`.
+- O rascunho/animação 3D de `Arm_Circles` em `assets/generated/arm-circles-3d/` e Blender não foi integrado: a direção atual usa 3D estático para músculos e GIF 2D para execução.
+
+## Resumo histórico da linha de base (25/12/2026)
 
 - 897 exercícios no catálogo.
 - **4 exercícios com GIFs originais aprovados** = **6 arquivos** (2 exercícios têm variante masculino/feminino; 2 têm arquivo único compartilhado).

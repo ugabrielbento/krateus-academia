@@ -1,6 +1,16 @@
 # Anatomia 3D — preservação e bloqueio
 
-## Regra
+## Atualização 26/12/2026 (v21)
+
+- As fontes v20 chegaram em `sources/received-v20/`; o build atual é `dist/KRATEUS-FIT-v21.html` sobre a base anatômica/dados da v20.
+- **Boneco 3D estático**: o visualizador do treino (`#muscle3Dmini`) e o diálogo ampliado (`#muscle3Dlarge`) não pulsam nem giram sozinhos; desenham só quando há interação/zoom/rotação manual. Corpo em cinza, **músculos principais em vermelho** (`#ff384d`) e **secundários em laranja** (`#ffac45`), destacando apenas os grupos do exercício atual.
+- A biblioteca continua sem visualizador 3D (regra preservada); o GIF 2D de execução fica em área separada do visualizador anatômico (743 exercícios ativos com GIF 2D; nenhum GIF/vídeo 3D de execução).
+- O seletor de modelo “Anatomia · Masculino · Feminino” do cabeçalho foi removido; o modelo anatômico (masculino/feminino) é definido pelo gênero do cadastro/onboarding e permanece o mesmo ao ajustar a divisão em “Ajustar plano”. O diálogo ampliado e o runtime continuam aceitando o perfil recebido.
+- O teste animado 3D/Grease Pencil de `Arm_Circles` não foi integrado.
+- **Catálogo ativo em 26/12/2026: 743 exercícios** (Força + Levantamento básico + Alongamento); 154 exercícios de Aeróbico/Pliometria/Provas de força/Levantamento olímpico foram removidos do app. A anatomia 3D não foi alterada por esse filtro e segue funcionando no visualizador (`#muscle3Dmini` e `#muscle3Dlarge`, WebGL).
+- A referência a “v17/v20/v21 ausentes” nas seções abaixo é histórica da linha de base v15.1.
+
+## Regra (linha de base)
 
 A anatomia aprovada é a v17 ou posterior equivalente. A v15 é apenas fallback. O prompt manda pedir os arquivos v17/v20/v21 ao usuário antes de substituir a anatomia aprovada. Esses arquivos não foram encontrados nas fontes recebidas.
 
