@@ -35,6 +35,7 @@
 - `data/controle-897.csv`: 154 linhas marcadas como “Removido do catálogo” (fora da musculação); 743 ativas com GIF; 3 linhas Kettlebell atualizadas para mídia 2D.
 - Rodapé da biblioteca credita © Gym visual, © ExerciseGIF e © PasteLift; manifesto (`data/gifs-internet.json`) zera `internetVideoGif` e registra `internet2dGif: 3`.
 - Cadastro agora valida e guarda Nome/Sobrenome para o perfil; CPF de contas novas fica como hash local, sem máscara nem exibição (contas antigas com CPF em texto puro migram no primeiro login). Login por CPF também renova o token no servidor quando a API está disponível. Apagar histórico zera XP, baús, título equipado e, online, o ranking/título no servidor.
+- Polimento visual: `.home-grid` com colunas de mesma altura; cartões da Estrada com `flex:1` e botão de resgate alinhado ao rodapé; dock mobile com 5 abas em linha única; XP do cabeçalho e do modal formatado com milhar (`1.050 XP`); linha redundante de ranking removida no perfil offline; checkbox de professor alinhado no cadastro.
 - `package.json` ganhou `rank-server` e `test:v21`; `.gitignore` ignora banco e segredo do ranking.
 
 ### Pendente / bloqueado

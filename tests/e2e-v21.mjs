@@ -730,13 +730,13 @@ await test('gamificação: Estrada de Conquistas com ofensiva, baú resgatável,
   const ctx = await openApp({ time: T(2026, 12, 9), seed });
   const { page, errors } = ctx;
   // cabeçalho: XP + ofensiva visível
-  assert.equal(await page.locator('#xpText').innerText(), '1000 XP');
+  assert.equal(await page.locator('#xpText').innerText(), '1.000 XP');
   assert.equal(await page.locator('#streakText').isVisible(), true);
   assert.equal(await page.locator('#streakText').innerText(), '🔥 5');
-  assert.equal(await page.locator('#xpChip').getAttribute('aria-label'), 'Progresso e gamificação: 1000 XP · ofensiva de 5 treinos seguidos');
+  assert.equal(await page.locator('#xpChip').getAttribute('aria-label'), 'Progresso e gamificação: 1.000 XP · ofensiva de 5 treinos seguidos');
   await page.locator('#xpChip').click(); await page.waitForTimeout(100);
   let text = await page.locator('#progressContent').innerText();
-  assert.match(text, /Nível 11 · 1000 XP/);
+  assert.match(text, /Nível 11 · 1\.000 XP/);
   assert.match(await page.locator('#progressContent .streak-line').innerText(), /Ofensiva: 5 treinos seguidos · dias de descanso não quebram/);
   assert.equal(await page.locator('#trailTitle').innerText(), 'Semana 2 de 4 · Pegando o ritmo');
   assert.equal(await page.locator('#trailProgressChip').innerText(), '5 de 20 treinos');
@@ -754,21 +754,21 @@ await test('gamificação: Estrada de Conquistas com ofensiva, baú resgatável,
   await jsClick(claim); await page.waitForTimeout(150);
   st = await stateOf(page);
   assert.equal(st.xp, 1050, 'baú resgatado soma +50 XP'); assert.match(st.chests.w1, /^\d{4}-\d{2}-\d{2}T/);
-  assert.equal(await page.locator('#xpText').innerText(), '1050 XP');
+  assert.equal(await page.locator('#xpText').innerText(), '1.050 XP');
   assert.equal(await page.locator('#trail [data-claim-chest]').count(), 0, 'baú some depois de resgatado');
   assert.equal(await page.locator('#trail .trail-node[data-node="w1c"]').getAttribute('class'), 'trail-node is-claimed is-chest');
   text = await page.locator('#progressContent').innerText();
-  assert.match(text, /Nível 11 · 1050 XP/); assert.match(text, /Resgatado · \+50 XP/);
+  assert.match(text, /Nível 11 · 1\.050 XP/); assert.match(text, /Resgatado · \+50 XP/);
   assert.match(await page.locator('#trailNext').innerText(), /Faltam 5 treinos para o Baú da Semana 2/);
   assert.match(await page.locator('#cheer').innerText(), /Baú da Semana 1 resgatado: \+50 XP!/);
   // persistência após recarregar
   await page.locator('#progressClose').click();
   await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(300);
-  assert.equal(await page.locator('#xpText').innerText(), '1050 XP'); assert.equal(await page.locator('#streakText').innerText(), '🔥 5');
+  assert.equal(await page.locator('#xpText').innerText(), '1.050 XP'); assert.equal(await page.locator('#streakText').innerText(), '🔥 5');
   await page.locator('#xpChip').click(); await page.waitForTimeout(100);
   assert.equal(await page.locator('#trail .trail-node[data-node="w1c"]').getAttribute('class'), 'trail-node is-claimed is-chest');
   assert.equal(await page.locator('#trail [data-claim-chest]').count(), 0);
-  assert.match(await page.locator('#progressContent').innerText(), /Nível 11 · 1050 XP/);
+  assert.match(await page.locator('#progressContent').innerText(), /Nível 11 · 1\.050 XP/);
   assert.deepEqual(errors, []);
   await finish(ctx);
 });
@@ -789,7 +789,7 @@ await test('treino concluído: quinto treino libera o Baú da Semana 1 e o resga
   assert.match(await page.locator('#trailNext').innerText(), /Baú da Semana 1 liberado: resgate \+50 XP!/);
   await jsClick(page.locator('#trail [data-claim-chest="w1"]')); await page.waitForTimeout(150);
   st = await stateOf(page); assert.equal(st.xp, 1050); assert.ok(st.chests.w1);
-  assert.match(await page.locator('#progressContent').innerText(), /Nível 11 · 1050 XP/);
+  assert.match(await page.locator('#progressContent').innerText(), /Nível 11 · 1\.050 XP/);
   assert.deepEqual(errors, []);
   await finish(ctx);
 });

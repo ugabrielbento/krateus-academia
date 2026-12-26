@@ -3,7 +3,8 @@
 ## Caminho mais rápido (tudo já preparado)
 
 ```powershell
-npm run deploy:prepare
+node scripts/prepare-deploy.mjs
+# equivale a: npm run deploy:prepare (use npm.cmd se o PowerShell bloquear npm.ps1)
 ```
 
 Isso gera a pasta `deploy/` (fora do Git) com **dois pacotes prontos**:
@@ -17,7 +18,7 @@ No Windows, o comando também gera `deploy/KRATEUS-FIT-static.zip` e `deploy/KRA
 
 ## Opção 1 — Hospedagem estática (sem servidor)
 
-1. Rode `npm run deploy:prepare`.
+1. Rode `node scripts/prepare-deploy.mjs` (ou `npm.cmd run deploy:prepare`).
 2. Envie o conteúdo de `deploy/static/` (ou o zip `deploy/KRATEUS-FIT-static.zip`) para a raiz pública do host: `public_html`, `www`, ou upload do zip no Netlify Drop/Cloudflare Pages.
 3. Abra o domínio. O `index.html` é o app completo, arquivo único offline (~78 MB), sem dependências externas.
 4. O ranking online avisa que está indisponível; perfil, títulos, professor e treinos continuam locais no navegador.

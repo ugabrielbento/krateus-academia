@@ -1111,21 +1111,21 @@
   function renderHeader() {
     const xp = $('#xpText');
     const isTeacher = isTeacherAccount(), td = isTeacher ? ensureTeacherData() : null;
-    if (xp) xp.textContent = isTeacher ? `PROFESSOR · ${td.xp} XP` : `${state.xp} XP`;
+    if (xp) xp.textContent = isTeacher ? `PROFESSOR · ${fmtNum(td.xp)} XP` : `${fmtNum(state.xp)} XP`;
     const chip = $('#xpChip');
     const streak = state.programStart ? computeStreak() : 0;
     const streakEl = $('#streakText');
     if (streakEl) { streakEl.hidden = isTeacher || streak <= 0; streakEl.textContent = streak > 0 ? `🔥 ${streak}` : ''; }
     if (chip) {
       chip.classList.toggle('has-streak', !isTeacher && streak > 0);
-      chip.setAttribute('aria-label', isTeacher ? `Professor: ${td.xp} XP de professor · ${td.classes} aula(s) montada(s)` : `Progresso e gamificação: ${state.xp} XP${streak > 0 ? ` · ofensiva de ${streak} treino${streak === 1 ? '' : 's'} seguido${streak === 1 ? '' : 's'}` : ''}`);
+      chip.setAttribute('aria-label', isTeacher ? `Professor: ${fmtNum(td.xp)} XP de professor · ${td.classes} aula(s) montada(s)` : `Progresso e gamificação: ${fmtNum(state.xp)} XP${streak > 0 ? ` · ofensiva de ${streak} treino${streak === 1 ? '' : 's'} seguido${streak === 1 ? '' : 's'}` : ''}`);
     }
   }
   function renderProgress() {
     const box = $('#progressContent'); if (!box) return;
     if (isTeacherAccount()) {
       const acc = state.auth.account, td = ensureTeacherData(), name = teacherDisplayName(acc), title = teacherTitleFor(td.xp), badges = teacherBadgesFor(td);
-      box.innerHTML = `<div class="teacher-rank-banner"><span class="chip st-chip-done">PROFESSOR</span><h3>${esc(name)} · ${esc(title)}</h3><p class="plan-meta">${td.xp} XP de professor · ${td.classes} aula(s) montada(s) · ${td.students.length} aluno(s) · ${esc(acc.login || acc.loginMasked || '')}</p></div>
+      box.innerHTML = `<div class="teacher-rank-banner"><span class="chip st-chip-done">PROFESSOR</span><h3>${esc(name)} · ${esc(title)}</h3><p class="plan-meta">${fmtNum(td.xp)} XP de professor · ${td.classes} aula(s) montada(s) · ${td.students.length} aluno(s) · ${esc(accountPublicLabel(acc))}</p></div>
         <h4>Emblemas do professor</h4><div class="teacher-badges">${badges.map(b => `<span class="teacher-badge${b.ok ? ' unlocked' : ''}">${b.ok ? '✓' : '○'} ${esc(b.label)}</span>`).join('')}</div>
         <p class="muted">No ranking do sistema este perfil aparece com o título <b>Professor</b>. Cada treino montado para um aluno vale +20 XP de professor; os títulos evoluem com o XP acumulado.</p>`;
       return;
@@ -1145,7 +1145,7 @@
     }).join('') : '<li class="muted">Nenhum treino concluído neste dispositivo ainda.</li>';
     const legacyHtml = state.legacyLog.length ? `<p class="muted">Registros anteriores preservados: ${state.legacyLog.length} série(s) de cargas/repetições das versões v15–v20.</p>` : '';
     const loadsHtml = loads.length ? `<div class="chip-row">${loads.slice(0, 12).map(x => `<span class="chip subtle">${esc(x.name)} · ${fmtKg(x.kg)} kg</span>`).join('')}</div>` : '<p class="muted">Ainda sem cargas registradas. A carga é opcional em exercícios com peso corporal.</p>';
-    box.innerHTML = `<div class="gamify-head"><img id="progressMascot" class="gamify-mascot" src="${mascot}" alt="Mascote KRATEUS FIT ${state.anatomyModel === 'female' ? 'feminino' : 'masculino'}"><div><h3>Nível ${level} · ${state.xp} XP</h3><progress max="100" value="${into}" aria-label="Progresso para o próximo nível"></progress><small>${100 - into} XP para o nível ${level + 1}</small><small class="streak-line">${streakLine}</small></div></div>
+    box.innerHTML = `<div class="gamify-head"><img id="progressMascot" class="gamify-mascot" src="${mascot}" alt="Mascote KRATEUS FIT ${state.anatomyModel === 'female' ? 'feminino' : 'masculino'}"><div><h3>Nível ${level} · ${fmtNum(state.xp)} XP</h3><progress max="100" value="${into}" aria-label="Progresso para o próximo nível"></progress><small>${100 - into} XP para o nível ${level + 1}</small><small class="streak-line">${streakLine}</small></div></div>
       <p class="muted">Mascotes aparecem somente nesta área de gamificação. O modelo anatômico acompanha o perfil do seu cadastro e não muda sua ficha de treino.</p>
       ${trailHtml(trail)}
       <h4>Histórico de treinos</h4><ul class="history-list">${historyHtml}</ul>${legacyHtml}
@@ -1196,7 +1196,7 @@
     const rows = Array.isArray(state.ranking) ? state.ranking : [];
     const rankingHtml = rows.length
       ? `<ol class="rank-list" id="rankList">${rows.slice(0, 25).map(row => `<li class="${row.me ? 'is-me' : ''}"><span class="rank-pos">${Number(row.rank) || 0}</span><span class="rank-who"><b>${esc(row.name || '')} ${esc(row.surname || '')}</b>${row.titleLabel ? `<small class="title-chip tier-${esc(row.titleTier || 'bronze')}">${esc(row.titleLabel)}</small>` : '<small class="muted">Sem título equipado</small>'}</span><b class="rank-score">${fmtNum(row.score)} pts</b></li>`).join('')}</ol>`
-      : `<p class="muted" id="rankListEmpty">${esc(online.rankingError || (API_AVAILABLE ? 'Atualize o ranking para ver a classificação.' : 'Ranking online não carregado no modo offline.'))}</p>`;
+      : API_AVAILABLE ? `<p class="muted" id="rankListEmpty">${esc(online.rankingError || 'Atualize o ranking para ver a classificação.')}</p>` : '';
     const rankingNote = online.rankingError && rows.length ? `<p class="form-error" role="status">${esc(online.rankingError)}</p>` : '';
     const nextHtml = next
       ? `<p class="profile-next" id="profileNextTitle">Próximo título: <b>${esc(next.name)}</b> <span class="title-chip tier-${next.tier}">${esc(TitlesNS.TIERS[next.tier].label)}</span> · faltam <b>${fmtNum(next.xpMin - state.xp)} XP</b></p>`
