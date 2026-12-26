@@ -16,7 +16,13 @@
 - **Kettlebells em 2D**: os 3 GIFs de vídeos 3D do brickgym foram substituídos por mídia 2D (ExerciseGIF e PasteLift); créditos no rodapé da biblioteca, manifesto e CSV.
 - Troca de exercício na sessão (qualquer exercício, antes da primeira série): até 2 alternativas atuais do mesmo músculo/função, de preferência com outro equipamento, respeitando limitações e modo do plano; histórico registra o original ("Trocado: ...").
 - Entrada prática de carga e repetições: carga digitável para valores quebrados + chips de um toque (última carga e presets de 1 a 100 kg), repetições em grade de botões 1–30, histórico por exercício pré-indicado (`lastReps`) com fallback de sessões antigas, feedback tátil nos botões e limpeza do histórico só do exercício em uso; botão "Apagar histórico" em Progresso com confirmação em duas etapas (remove treinos, cargas, repetições, `clearedHistory` e XP; preserva conta, IMC e plano).
-- Testes novos/atualizados: conta local/CPF/e-mail/usuário, onboarding mulher/homem, início em dia selecionado, descanso opcional, remoção de rótulos e do seletor de anatomia, biblioteca 743 com Kettlebells 2D.
+- Preview de GIF com atraso de 1 segundo ao passar o mouse/focar em exercício da lista do dia; cancelar treino em andamento no aviso superior com confirmação, marcando a data como cancelada/falta.
+- Ala do professor: cadastro como professor, painel com foto/nome/títulos/emblemas/XP, ferramentas (Biblioteca, Anatomia 3D, IMC, calendário), alunos locais e treinos montados por aluno com o nome do professor; +20 XP por treino montado; professores cadastrados aparecem na tela inicial/login com perfil público e título PROFESSOR no progresso/ranking.
+- Curadoria dos planos com critérios atuais (evita exercícios arcaicos/máquinas em desuso, prefere terra romeno, hip thrust, avanço/afundo com halteres, roda/rolamento abdominal e ordena âncoras modernas); removidos textos de “Tradução automática/revisão profissional pendente” e alertas “Imagem repetida”/“Conferir medidas e instruções” da interface e do build.
+- **Estrada de Conquistas**: 4 semanas (20 treinos, 12 nós), marcos e baús de +50/+75/+100/+150 XP resgatáveis, XP só entra no resgate, gancho na tela de treino concluído, ofensiva `🔥 N` no chip de XP do cabeçalho e em destaque no modal; estado aditivo `chests`.
+- **Perfil e 100 títulos**: botão Perfil na barra inferior; modal com nome + sobrenome, título equipado, estatísticas, ranking, próximo título e catálogo de 100 títulos (6 raridades, 1.000 a 500.000 XP, `src/v21/titles.js`). Títulos desbloqueiam pelo XP e são equipados sem gastar XP; cadastro pede Nome e Sobrenome.
+- **API local de ranking e CPF protegido**: `scripts/rank-server.mjs` (`/api/register`, `/api/login`, `/api/sync`, `/api/ranking`, `/api/health`), SQLite `data/krateus-rank.sqlite` e segredo fora do Git; CPF só como HMAC-SHA256 + máscara no servidor e hash+salt no app; scrypt para senha, token com hash; pontos do ranking perdem 20 por dia inteiro sem treino (piso 0). Documentado em `docs/RANKING.md`.
+- Testes novos/atualizados: conta local/CPF/e-mail/usuário, onboarding mulher/homem, início em dia selecionado, descanso opcional, remoção de rótulos e do seletor de anatomia, biblioteca 743 com Kettlebells 2D, estrada/baús/ofensiva, API de ranking/CPF/decay e perfil online com títulos.
 
 ### Alterado
 
@@ -27,6 +33,8 @@
 - `build-v21.mjs` deixa de embutir exercícios/mídias removidos; relatório informa `sourceCatalogCount`, `catalogCount`, `removedCatalogCount` e `removedByCategory`.
 - `data/controle-897.csv`: 154 linhas marcadas como “Removido do catálogo” (fora da musculação); 743 ativas com GIF; 3 linhas Kettlebell atualizadas para mídia 2D.
 - Rodapé da biblioteca credita © Gym visual, © ExerciseGIF e © PasteLift; manifesto (`data/gifs-internet.json`) zera `internetVideoGif` e registra `internet2dGif: 3`.
+- Cadastro agora valida e guarda Nome/Sobrenome para o perfil; CPF de contas novas fica como hash local e máscara (contas antigas com CPF em texto puro migram no primeiro login). Login por CPF também renova o token no servidor quando a API está disponível.
+- `package.json` ganhou `rank-server` e `test:v21`; `.gitignore` ignora banco e segredo do ranking.
 
 ### Pendente / bloqueado
 
@@ -35,6 +43,7 @@
 - Kettlebell Halo (ExerciseGIF): GIF 2D com marca-d'água, licença comercial não adquirida, uso local acadêmico. Halo with Overhead Extension e Overhead Triceps Extension (PasteLift): ilustração 2D em 2 quadros, licença de imagem não declarada na página; confirmar antes de publicar.
 - Login/conta é local e offline (sem servidor): uma conta por navegador, sem recuperação de senha por e-mail e sem sincronização entre dispositivos. O visualizador anatômico 3D estático continua separado; as demonstrações de execução são todas 2D.
 - OpenPencil e arquivos v17+ (anteriores à v20) continuam não confirmados.
+- Ranking online é uma API local (HTTP em `127.0.0.1`): para internet exige HTTPS, rate-limit e segredo forte; o servidor valida CPF/senha/título e o formato do XP, mas confia no XP enviado pelo app (não há prova criptográfica de treino) e não sincroniza o histórico de treinos entre dispositivos; sem recuperação de senha por e-mail. Os títulos não usam arte (decisão do responsável); ChatGPT/Nano Banana não foram usados para títulos.
 
 ## [v21 + galeria 3D/GIFs] — 2026-12-26
 
