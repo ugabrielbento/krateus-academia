@@ -22,6 +22,8 @@ let ok = false;
 try {
   await page.clock.install({ time: new Date(2026, 11, 9, 12, 0, 0) });
   await page.goto(srv.url, { waitUntil: 'load' }); await page.waitForTimeout(350);
+  assert.equal(await page.locator('#loginForm').isVisible(), true);
+  await page.locator('#showSignupBtn').click(); await page.waitForTimeout(60);
   assert.equal(await page.locator('#signupForm').isVisible(), true);
   await page.locator('#signupName').fill('Maria'); await page.locator('#signupSurname').fill('Silva');
   await page.locator('#signupId').fill('529.982.247-25'); await page.locator('#signupPass').fill('segredo1'); await page.locator('#signupPass2').fill('segredo1');

@@ -41,7 +41,12 @@ node scripts/rank-server.mjs          # http://127.0.0.1:8770/
 | `KRATEUS_RANK_SECRET` | Segredo HMAC do CPF (estável; não troque depois) | valor aleatório longo |
 | `DATA_DIR` | Pasta persistente para banco/segredo | `/data` |
 | `KRATEUS_DB_PATH` | Caminho explícito do SQLite (opcional) | `/data/krateus-rank.sqlite` |
+| `KRATEUS_ADMIN_LOGIN` | Login da conta staff/admin (usuário, e-mail ou CPF) | `admin` |
+| `KRATEUS_ADMIN_PASSWORD` | Senha da conta staff/admin (mín. 6; troque) | valor forte gerado |
+| `KRATEUS_ADMIN_NAME` | Nome exibido do admin/staff | `Administrador` |
+| `KRATEUS_ADMIN_SURNAME` | Sobrenome exibido do admin/staff | `Krateus` |
 
+- Sem `KRATEUS_ADMIN_LOGIN`/`KRATEUS_ADMIN_PASSWORD`, o login administrativo e o painel admin ficam desativados; alunos continuam criando conta como `student` e ninguém vira professor sem admin.
 - Sem `KRATEUS_RANK_SECRET`, o servidor cria `data/rank-server.secret` (use segredo fixo em produção).
 - O banco SQLite guarda usuários do ranking; **use disco persistente** (`DATA_DIR=/data` no Render/Railway/VPS). Sem disco persistente, dados somem no redeploy.
 - Saúde: `GET /api/health`. App: `/` ou `/dist/KRATEUS-FIT-v21.html`.
@@ -50,7 +55,7 @@ node scripts/rank-server.mjs          # http://127.0.0.1:8770/
 ### Docker
 ```powershell
 docker build -t krateus-fit .
-docker run -p 8770:8770 -e KRATEUS_RANK_SECRET="troque-por-um-segredo-longo" -e DATA_DIR=/data -v krateus-data:/data krateus-fit
+docker run -p 8770:8770 -e KRATEUS_RANK_SECRET="troque-por-um-segredo-longo" -e DATA_DIR=/data -e KRATEUS_ADMIN_LOGIN=admin -e KRATEUS_ADMIN_PASSWORD="troque-esta-senha-admin" -v krateus-data:/data krateus-fit
 ```
 Arquivos prontos na raiz: `Dockerfile`, `.dockerignore`, `Procfile`, `render.yaml`.
 

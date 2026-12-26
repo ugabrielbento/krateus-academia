@@ -4,8 +4,13 @@
 
 ```powershell
 node scripts/build-v21.mjs          # gera dist/KRATEUS-FIT-v21.html com títulos e perfil
+# Conta staff/admin (defina antes de iniciar; o login administrativo fica no servidor):
+$env:KRATEUS_ADMIN_LOGIN='admin'; $env:KRATEUS_ADMIN_PASSWORD='troque-esta-senha'; $env:KRATEUS_ADMIN_NAME='Administrador'; $env:KRATEUS_ADMIN_SURNAME='Krateus'
 node scripts/rank-server.mjs        # serve o app + API em http://127.0.0.1:8770/
 ```
+
+- `KRATEUS_ADMIN_LOGIN` aceita usuário/e-mail ou CPF; `KRATEUS_ADMIN_PASSWORD` (mínimo 6) cria/atualiza a conta staff com papel `admin` a cada inicialização. Sem essas variáveis, o login administrativo fica desativado e o painel admin não carrega usuários. `KRATEUS_ADMIN_NAME`/`KRATEUS_ADMIN_SURNAME` definem o nome exibido.
+- A tela inicial é o **login**; “Criar conta” só aparece ao clicar no link. Todo cadastro nasce com papel `student` (aluno); não existe mais a opção “Sou professor(a)” no cadastro.
 
 - `PORT` muda a porta (padrão `8770`).
 - `KRATEUS_RANK_SECRET` define o segredo HMAC do CPF; se ausente, o servidor cria `data/rank-server.secret` (fora do Git). Em produção, use um segredo estável e HTTPS.
@@ -17,12 +22,15 @@ node scripts/rank-server.mjs        # serve o app + API em http://127.0.0.1:8770
 | Método | Rota | Corpo | Retorno |
 |---|---|---|---|
 | GET | `/api/health` | — | `{ ok, date, decayPerDay }` |
-| POST | `/api/register` | `{ cpf, name, surname, password }` | `201 { token, profile }` ou `400/409` |
+| POST | `/api/register` | `{ cpf, name, surname, password }` | `201 { token, profile }` (papel inicial `student`) ou `400/409` |
 | POST | `/api/login` | `{ cpf, password }` | `{ token, profile }` ou `401` |
+| POST | `/api/admin/login` | `{ login, password }` | `{ token, profile }` ou `401` (conta staff configurada por ambiente) |
+| GET | `/api/admin/users` (Bearer admin) | — | `{ users: [{ id, name, surname, role, xp, score, me }] }` sem CPF |
+| POST | `/api/admin/role` (Bearer admin) | `{ userId, role: "teacher" \| "student" }` | `{ user }` ou `400/403/404` |
 | POST | `/api/sync` (Bearer) | `{ name, surname, xp, streak, equippedTitle }` | `{ profile }` |
 | GET | `/api/ranking` (Bearer opcional) | — | `{ date, decayPerDay, total, ranking: [{ rank, name, surname, score, streak, titleLabel, titleTier, me }] }` |
 
-O `profile` retornado contém `{ name, surname, xp, streak, rank, score, equippedTitle, titleLabel, titleTier, titleCount, lastActiveDate }` — sem CPF, senha ou token.
+O `profile` retornado contém `{ name, surname, xp, streak, role, rank, score, equippedTitle, titleLabel, titleTier, titleCount, lastActiveDate }` — sem CPF, senha ou token.
 
 ## Segurança e CPF
 
@@ -32,6 +40,14 @@ O `profile` retornado contém `{ name, surname, xp, streak, rank, score, equippe
 - Senhas usam `scrypt` + salt aleatório no servidor e SHA-256 + salt no app offline (conta local). Sessões usam token aleatório de 32 bytes; o banco guarda apenas o hash do token. Cada login rotaciona o token (sessão anterior deixa de valer).
 - O ranking público mostra apenas nome, sobrenome, título equipado, pontos e ofensiva.
 - Isto é uma API local para uso no mesmo computador/rede confiável. Para internet: publique atrás de HTTPS, troque o segredo, limite tentativas de login e não exponha o SQLite. O servidor não tem CORS aberto (same-origin).
+
+## Papéis, conta staff/admin e professores
+
+- Papéis: `student` (aluno, padrão), `teacher` (professor) e `admin` (administrador/staff). O cadastro cria sempre `student`; o campo `role` enviado no `/api/sync` é ignorado.
+- **Somente um admin/staff** acessa `/api/admin/users` e `/api/admin/role`. Aluno/professor recebem `403`. A conta `admin` não pode ser rebaixada por `/api/admin/role`.
+- No app, a conta staff entra no **Painel administrativo** e vê a lista de usuários do ranking online (por CPF), com o papel de cada um e os botões **Tornar professor** / **Remover professor**. Ao promover, o usuário recebe `role: "teacher"` no próximo login (ou sincronização de perfil) e passa a abrir o painel do professor; ao remover, volta a aluno.
+- A conta staff é criada/atualizada pelo servidor a partir de `KRATEUS_ADMIN_LOGIN`, `KRATEUS_ADMIN_PASSWORD`, `KRATEUS_ADMIN_NAME` e `KRATEUS_ADMIN_SURNAME`. No app local, faça o cadastro/login com o mesmo login e senha para receber o token administrativo; se o login for usuário/e-mail, o app chama `/api/admin/login`; se for CPF, usa o login normal do servidor. **Troque a senha padrão antes de expor o servidor.**
+- Usuários sem conta no ranking online (cadastro local só com usuário/e-mail e sem ativar o ranking por CPF) não aparecem no painel admin. Alunos cadastrados manualmente pelo professor continuam locais no navegador.
 
 ## Pontuação, inatividade e títulos
 

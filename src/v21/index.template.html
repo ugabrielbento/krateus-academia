@@ -34,11 +34,14 @@
       <input id="signupPass" type="password" autocomplete="new-password" placeholder="Crie uma senha">
       <label for="signupPass2">Confirmar senha</label>
       <input id="signupPass2" type="password" autocomplete="new-password" placeholder="Repita a senha">
-      <label class="check-line"><input type="checkbox" id="signupTeacher"> <span>Sou professor(a) de Educação Física / personal trainer</span></label>
       <p id="signupError" class="form-error" role="alert"></p>
       <button type="submit" class="primary">Criar conta e continuar</button>
     </form>
-    <p class="auth-note">Conta local e offline neste dispositivo: os dados ficam salvos somente neste navegador. A senha é guardada como hash; não há recuperação por e-mail.</p>
+    <div class="auth-switch" aria-live="polite">
+      <button type="button" id="showSignupBtn" class="link-btn" hidden>Ainda não tem conta? <b>Criar conta</b></button>
+      <button type="button" id="showLoginBtn" class="link-btn" hidden>Já tenho conta? <b>Entrar</b></button>
+    </div>
+    <p class="auth-note">Conta local e offline neste dispositivo: os dados ficam salvos somente neste navegador. A senha é guardada como hash.</p>
     <div id="authTeachers" class="teachers-block" hidden></div>
   </div>
 </section>
@@ -133,6 +136,8 @@
 
   <section id="teacherView" class="view" aria-label="Painel do professor" hidden></section>
 
+  <section id="adminView" class="view" aria-label="Painel administrativo" hidden></section>
+
   <section id="executionView" class="view" aria-label="Execução do treino" hidden>
     <div class="exec-top">
       <button id="execBack" class="ghost" type="button">‹ Calendário</button>
@@ -207,10 +212,11 @@
 <nav id="dock" aria-label="Navegação principal">
   <button id="navHome" type="button" class="active" aria-current="page">Início</button>
   <button id="openlib" type="button">Biblioteca</button>
-  <button id="openAnatomy" type="button">Anatomia 3D</button>
+  <button id="openAnatomy" type="button" aria-label="Anatomia 3D">Anatomia</button>
   <button id="openIMC" type="button">IMC</button>
   <button id="openProfile" type="button">Perfil</button>
   <button id="navTeacher" type="button" hidden>Professor</button>
+  <button id="navAdmin" type="button" hidden>Admin</button>
 </nav>
 
 <!-- Plano de hipertrofia -->

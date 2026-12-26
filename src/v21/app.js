@@ -138,7 +138,7 @@
             ? {
               login: acc.login ? String(acc.login) : null, loginType: ['email', 'cpf', 'username'].includes(acc.loginType) ? acc.loginType : 'username',
               loginHash: acc.loginHash ? String(acc.loginHash) : null,
-              name: cleanName(acc.name), surname: cleanName(acc.surname), role: acc.role === 'teacher' ? 'teacher' : 'student',
+              name: cleanName(acc.name), surname: cleanName(acc.surname), role: ['student', 'teacher', 'admin'].includes(acc.role) ? acc.role : 'student',
               salt: String(acc.salt), passwordHash: String(acc.passwordHash), createdAt: acc.createdAt || null,
             }
             : null,
@@ -178,7 +178,8 @@
   }
   const state = loadState();
   let today = todayStr();
-  const ui = { view: 'home', month: monthKeyOf(today), selectedDate: today, currentExIndex: 0, editingSet: null, completedSessionId: null, busy: false, planDirty: false };
+  const ui = { view: 'home', authMode: 'login', month: monthKeyOf(today), selectedDate: today, currentExIndex: 0, editingSet: null, completedSessionId: null, busy: false, planDirty: false };
+  let adminUsersCache = []; let adminLoading = false; let adminError = '';
 
   function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { toast('Não foi possível salvar neste navegador.'); } }
   function showToast(msg, ms = 2200) {
@@ -204,6 +205,19 @@
     if (Number.isFinite(profile.score)) state.online.score = profile.score;
     if (Number.isFinite(profile.titleCount)) state.online.titleCount = profile.titleCount;
     if (profile.name && state.auth?.account) { state.auth.account.name = cleanName(profile.name); state.auth.account.surname = cleanName(profile.surname || ''); }
+    if (profile.role && ['student', 'teacher', 'admin'].includes(profile.role) && state.auth?.account) {
+      const previousRole = state.auth.account.role || 'student';
+      state.auth.account.role = profile.role;
+      if (profile.role === 'admin' && !state.auth.onboarded) {
+        state.auth.onboarded = true;
+        state.profile = state.profile || { gender: 'male', goal: 'admin', goalLabel: 'Administrador(a)', level: 'intermediate', equipment: 'academy' };
+      }
+      if (profile.role === 'teacher') { ensureTeacherData(); syncPublicTeacherProfile(); }
+      else if (previousRole === 'teacher' && state.teachers) {
+        state.teachers = state.teachers.filter(t => t.id !== (state.auth.account.login || state.auth.account.loginHash || state.auth.account.name));
+      }
+      if (previousRole !== profile.role) { try { syncVisible(); } catch { /* render inicial */ } }
+    }
     const normalized = TitlesNS.normalizeEquipped(profile.equippedTitle, state.xp);
     if (normalized) state.equippedTitle = normalized;
     else if (profile.equippedTitle === null) state.equippedTitle = TitlesNS.normalizeEquipped(state.equippedTitle, state.xp);
@@ -233,6 +247,12 @@
   }
   async function serverLoginAccount(cpf, password) {
     const res = await apiRequest('/api/login', { method: 'POST', body: { cpf, password } });
+    if (res.ok && res.token) { setOnlineToken(res.token); applyOnlineProfile(res.profile); return { ok: true }; }
+    return { ok: false, error: res.error || '' };
+  }
+  async function serverAdminLogin(login, password) {
+    if (!login) return { ok: false };
+    const res = await apiRequest('/api/admin/login', { method: 'POST', body: { login, password } });
     if (res.ok && res.token) { setOnlineToken(res.token); applyOnlineProfile(res.profile); return { ok: true }; }
     return { ok: false, error: res.error || '' };
   }
@@ -269,12 +289,18 @@
   // ---------------- Login, cadastro e onboarding ----------------
   function renderAuth() {
     const hasAccount = Boolean(state.auth.account);
-    $('#authTitle').textContent = hasAccount ? 'Entrar na sua conta' : 'Criar sua conta';
-    $('#authLead').textContent = hasAccount
-      ? 'Use o CPF, usuário ou e-mail cadastrado neste dispositivo e sua senha para continuar de onde parou.'
-      : 'Primeiro acesso neste dispositivo. Crie sua conta com nome, sobrenome e CPF, usuário ou e-mail + senha para montar seu treino e seu perfil.';
-    $('#loginForm').hidden = !hasAccount;
-    $('#signupForm').hidden = hasAccount;
+    const mode = hasAccount ? 'login' : (ui.authMode === 'signup' ? 'signup' : 'login');
+    ui.authMode = mode;
+    const signup = mode === 'signup';
+    $('#authTitle').textContent = signup ? 'Criar sua conta' : 'Entrar na sua conta';
+    $('#authLead').textContent = signup
+      ? 'Crie sua conta com nome, sobrenome e CPF, usuário ou e-mail + senha para montar seu treino e seu perfil.'
+      : (hasAccount ? 'Use o CPF, usuário ou e-mail cadastrado neste dispositivo e sua senha para continuar de onde parou.' : 'Entre com CPF, usuário ou e-mail e senha. Se ainda não tem conta, escolha criar uma quando quiser.');
+    $('#loginForm').hidden = signup;
+    $('#signupForm').hidden = !signup;
+    const showSignup = $('#showSignupBtn'), showLogin = $('#showLoginBtn');
+    if (showSignup) showSignup.hidden = hasAccount || signup;
+    if (showLogin) showLogin.hidden = !signup;
     $('#loginError').textContent = '';
     $('#signupError').textContent = '';
     const hint = $('#loginAccountHint');
@@ -294,10 +320,12 @@
     syncOnboardingGoalVisibility();
   }
   function goToHomeAfterAuth() {
-    today = todayStr(); ui.view = isTeacherAccount() ? 'teacher' : 'home'; ui.month = monthKeyOf(today); ui.selectedDate = today;
+    today = todayStr(); ui.view = isTeacherAccount() ? 'teacher' : isAdminAccount() ? 'admin' : 'home'; ui.month = monthKeyOf(today); ui.selectedDate = today;
     ui.currentExIndex = 0; ui.editingSet = null; ui.completedSessionId = null; ui.busy = false;
     ensureCycles(today);
-    render();
+    if (ui.view === 'admin') { renderAdmin(); loadAdminUsers(); return; }
+    if (ui.view === 'teacher') { renderTeacher(); return; }
+    renderHome();
   }
   async function handleSignup(e) {
     e.preventDefault();
@@ -317,22 +345,24 @@
       const loginHash = isCpf ? await hashPassword('cpf:' + id.login, salt) : null;
       if (!passwordHash || (isCpf && !loginHash)) { err.textContent = 'Não foi possível proteger a senha neste navegador. Use Chrome ou Edge atualizado.'; return; }
       const hadPlan = hasExistingData(state);
-      const isTeacher = Boolean($('#signupTeacher')?.checked);
+      // Todo cadastro começa como aluno; só o administrador/staff define quem é professor.
       state.auth.account = {
         login: isCpf ? null : id.login, loginType: id.type, loginHash,
-        name, surname, salt, passwordHash, createdAt: new Date().toISOString(), role: isTeacher ? 'teacher' : 'student',
+        name, surname, salt, passwordHash, createdAt: new Date().toISOString(), role: 'student',
       };
       state.auth.signedIn = true; state.auth.legacy = false;
       state.auth.onboarded = Boolean(state.auth.onboarded || hadPlan);
-      if (isTeacher) {
-        state.auth.onboarded = true;
-        state.profile = state.profile || { gender: 'male', goal: 'teacher', goalLabel: 'Professor(a)', level: 'intermediate', equipment: 'academy' };
-        ensureTeacherData(); syncPublicTeacherProfile();
-      }
       state.online = freshOnline(); state.ranking = []; state.equippedTitle = null;
       save();
       // Conta por CPF entra automaticamente no ranking online quando o servidor está disponível.
       if (isCpf && API_AVAILABLE) { await activateRankingAccount(id.login, pass, name, surname); save(); }
+      // Usuário/email configurado como staff no servidor entra como administrador; usuários normais recebem 401 e seguem alunos.
+      else if (!isCpf && API_AVAILABLE) { await serverAdminLogin(id.login, pass); save(); }
+      if (state.auth.account.role === 'admin') {
+        state.auth.onboarded = true;
+        state.profile = state.profile || { gender: 'male', goal: 'admin', goalLabel: 'Administrador(a)', level: 'intermediate', equipment: 'academy' };
+        save();
+      }
       e.target.reset();
       if (state.auth.onboarded) goToHomeAfterAuth(); else render();
     } catch { err.textContent = 'Não foi possível criar a conta. Tente novamente.'; }
@@ -342,8 +372,8 @@
     e.preventDefault();
     const err = $('#loginError'); err.textContent = '';
     const acc = state.auth.account;
-    if (!acc) { err.textContent = 'Não há conta neste dispositivo. Crie sua conta primeiro.'; renderAuth(); return; }
-    const id = normalizeLogin($('#loginId').value); if (id.error) { err.textContent = id.error; return; }
+    if (!acc) { err.textContent = 'CPF, usuário, e-mail ou senha inválidos.'; return; }
+    const id = normalizeLogin($('#loginId').value); if (id.error) { err.textContent = 'CPF, usuário, e-mail ou senha inválidos.'; return; }
     const pass = $('#loginPass').value; if (!pass) { err.textContent = 'Informe sua senha.'; return; }
     const btn = $('#loginForm button[type=submit]'); if (btn) btn.disabled = true;
     try {
@@ -363,6 +393,10 @@
       }
       state.auth.signedIn = true; save();
       if (id.type === 'cpf' && API_AVAILABLE) { await serverLoginAccount(id.login, pass); save(); }
+      else if (API_AVAILABLE) {
+        const adminRes = await serverAdminLogin(id.login, pass);
+        if (!adminRes.ok && state.online?.token) { await syncOnlineProfile(); save(); }
+      }
       e.target.reset(); goToHomeAfterAuth();
     } catch { err.textContent = 'Não foi possível entrar. Tente novamente.'; }
     finally { if (btn) btn.disabled = false; }
@@ -371,7 +405,8 @@
     stopRestTimer();
     for (const d of $$('dialog[open]')) { try { d.close(); } catch { /* diálogo já fechado */ } }
     state.auth.signedIn = false; save();
-    ui.view = 'home'; render();
+    ui.authMode = 'login'; ui.view = 'home'; adminUsersCache = []; adminLoading = false; adminError = '';
+    render();
   }
   function handleOnboarding(e) {
     e.preventDefault();
@@ -392,8 +427,9 @@
     showToast(`Plano montado: ${structure}.`, 3600);
   }
 
-  // ---------------- Ala do professor ----------------
+  // ---------------- Ala do professor e administração ----------------
   function isTeacherAccount() { return state.auth?.account?.role === 'teacher'; }
+  function isAdminAccount() { return state.auth?.account?.role === 'admin'; }
   function ensureTeacherData() {
     if (!state.teacherData || typeof state.teacherData !== 'object') state.teacherData = freshTeacherData();
     const td = state.teacherData;
@@ -548,6 +584,62 @@
     $('#teacherOpenHome').onclick = () => { ui.view = 'home'; renderHome(); };
     syncPublicTeacherProfile(); renderPublicTeachers(); renderHeader(); syncVisible();
     $('#dock')?.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.id === 'navTeacher'));
+  }
+
+  // ---------------- Administração (staff): somente admin define professores ----------------
+  function adminRoleLabel(role) { return role === 'admin' ? 'Administrador (staff)' : role === 'teacher' ? 'Professor(a)' : 'Aluno'; }
+  function renderAdmin() {
+    const view = $('#adminView'); if (!view) return;
+    if (!isAdminAccount()) { ui.view = 'home'; renderHome(); return; }
+    ui.view = 'admin';
+    const acc = state.auth.account;
+    const hasSession = Boolean(API_AVAILABLE && state.online?.token);
+    let bodyHtml;
+    if (!API_AVAILABLE) bodyHtml = '<p class="rank-offline" id="adminOfflineNote">Painel administrativo online indisponível no modo offline. Abra o app pelo servidor local (<code>node scripts/rank-server.mjs</code>) com a conta staff configurada no servidor.</p>';
+    else if (!state.online?.token) bodyHtml = '<p class="rank-offline" id="adminNoSessionNote">Conta staff sem sessão no servidor. Entre novamente com a conta de administrador configurada no servidor (KRATEUS_ADMIN_LOGIN/KRATEUS_ADMIN_PASSWORD).</p>';
+    else if (adminLoading) bodyHtml = '<p class="muted" id="adminLoading">Carregando usuários do ranking…</p>';
+    else if (adminUsersCache.length) bodyHtml = `<div class="admin-user-list" id="adminUserList">${adminUsersCache.map(u => {
+      const role = u.role === 'admin' ? 'admin' : u.role === 'teacher' ? 'teacher' : 'student';
+      const chipClass = role === 'teacher' ? 'st-chip-done' : role === 'admin' ? 'st-chip-running' : 'subtle';
+      const action = role === 'admin' ? '<span class="chip subtle" title="Papel staff protegido">Staff protegido</span>' : role === 'teacher'
+        ? `<button type="button" class="ghost compact" data-admin-action="set-role" data-user-id="${u.id}" data-role="student">Remover professor</button>`
+        : `<button type="button" class="primary compact" data-admin-action="set-role" data-user-id="${u.id}" data-role="teacher">Tornar professor</button>`;
+      return `<article class="admin-user" data-user-id="${u.id}"><div class="admin-user-who"><b>${esc(u.name)} ${esc(u.surname)}</b><small>${fmtNum(u.xp)} XP · ${fmtNum(u.score)} pts${u.me ? ' · você' : ''}</small></div><span class="chip ${chipClass} admin-role-chip">${adminRoleLabel(role)}</span>${action}</article>`;
+    }).join('')}</div>`;
+    else bodyHtml = `<p class="muted" id="adminEmpty">Nenhum usuário cadastrado no ranking online ainda.</p>`;
+    view.innerHTML = `<section class="card admin-card" aria-label="Painel administrativo">
+      <div class="between"><div><em>STAFF · ADMINISTRAÇÃO</em><h1 id="adminTitle">Painel administrativo</h1><small class="mini-muted">${esc(accountPublicLabel(acc))} · papel ${adminRoleLabel(acc.role)}</small></div><span class="chip st-chip-running">ADMIN</span></div>
+      <p class="plan-meta">Somente você, como administrador/staff, define quem é professor. Promova ou remova a função de professor dos usuários cadastrados no ranking online (por CPF). O usuário promovido recebe o papel ao entrar novamente no app.</p>
+      <div class="admin-actions"><button type="button" class="ghost compact" id="adminRefreshBtn">Atualizar usuários</button><button type="button" class="ghost compact" id="adminHomeBtn">Voltar ao início</button></div>
+      ${adminError ? `<p class="form-error" role="alert" id="adminError">${esc(adminError)}</p>` : ''}
+      ${bodyHtml}
+    </section>`;
+    renderHeader(); syncVisible();
+    $('#dock')?.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.id === 'navAdmin'));
+  }
+  async function loadAdminUsers() {
+    if (!isAdminAccount()) return;
+    adminError = '';
+    if (!API_AVAILABLE || !state.online?.token) { adminLoading = false; if (ui.view === 'admin') renderAdmin(); return; }
+    adminLoading = true; if (ui.view === 'admin') renderAdmin();
+    const res = await apiRequest('/api/admin/users', { token: state.online.token });
+    adminLoading = false;
+    if (res.ok) { adminUsersCache = Array.isArray(res.users) ? res.users : []; adminError = ''; }
+    else {
+      adminError = res.status === 401 ? 'Sessão staff expirada. Entre novamente com a conta administrativa.' : (res.error || 'Não foi possível carregar os usuários.');
+      if (res.status === 401) { state.online.token = null; save(); }
+    }
+    if (ui.view === 'admin') renderAdmin();
+  }
+  async function setAdminUserRole(userId, role) {
+    if (!isAdminAccount() || !API_AVAILABLE || !state.online?.token) return;
+    const res = await apiRequest('/api/admin/role', { method: 'POST', token: state.online.token, body: { userId: Number(userId), role } });
+    if (res.ok) { showToast(role === 'teacher' ? 'Usuário promovido a professor.' : 'Função de professor removida.', 3000); await loadAdminUsers(); }
+    else { adminError = res.error || 'Não foi possível alterar o papel.'; renderAdmin(); }
+  }
+  function openAdminView() {
+    if (!isAdminAccount()) return;
+    adminError = ''; renderAdmin(); loadAdminUsers(); window.scrollTo?.({ top: 0, behavior: 'smooth' });
   }
 
   // ---------------- Ciclos e planos ----------------
@@ -967,12 +1059,14 @@
     if (authView) authView.hidden = !showAuth;
     if (onboardingView) onboardingView.hidden = !showOnboarding;
     if (main) main.hidden = !ready;
-    const home = $('#homeView'), exec = $('#executionView'), teacher = $('#teacherView');
+    const home = $('#homeView'), exec = $('#executionView'), teacher = $('#teacherView'), admin = $('#adminView');
     if (!home || !exec) return;
     home.hidden = !ready || ui.view !== 'home'; exec.hidden = !ready || ui.view !== 'execution';
     if (teacher) teacher.hidden = !ready || ui.view !== 'teacher';
-    const dock = $('#dock'); if (dock) dock.hidden = !ready || !['home', 'teacher'].includes(ui.view);
+    if (admin) admin.hidden = !ready || ui.view !== 'admin';
+    const dock = $('#dock'); if (dock) dock.hidden = !ready || !['home', 'teacher', 'admin'].includes(ui.view);
     const navTeacher = $('#navTeacher'); if (navTeacher) navTeacher.hidden = !isTeacherAccount();
+    const navAdmin = $('#navAdmin'); if (navAdmin) navAdmin.hidden = !isAdminAccount();
     document.body.classList.toggle('executing', ready && ui.view === 'execution');
   }
   function shiftMonth(delta) {
@@ -1654,7 +1748,11 @@
     const auth = state.auth || {};
     if (!auth.signedIn) { renderAuth(); syncVisible(); return; }
     if (!auth.onboarded) { renderOnboarding(); syncVisible(); return; }
-    if (ui.view === 'teacher' && isTeacherAccount()) renderTeacher(); else if (ui.view === 'home') renderHome(); else renderExecution();
+    if (ui.view === 'teacher' && isTeacherAccount()) renderTeacher();
+    else if (ui.view === 'admin' && isAdminAccount()) renderAdmin();
+    else if (ui.view === 'home') renderHome();
+    else if (ui.view === 'execution') renderExecution();
+    else { ui.view = 'home'; renderHome(); }
   }
 
   // ---------------- Ações de UI da execução ----------------
@@ -1791,6 +1889,8 @@
     $('#logoutBtn').onclick = logout;
     $('#loginForm').addEventListener('submit', handleLogin);
     $('#signupForm').addEventListener('submit', handleSignup);
+    $('#showSignupBtn').onclick = () => { if (state.auth.account) return; ui.authMode = 'signup'; renderAuth(); syncVisible(); $('#signupName')?.focus(); };
+    $('#showLoginBtn').onclick = () => { ui.authMode = 'login'; renderAuth(); syncVisible(); $('#loginId')?.focus(); };
     $('#onboardingForm').addEventListener('submit', handleOnboarding);
     $('#onboardingForm').addEventListener('change', e => { if (e.target.name === 'onboardGender') syncOnboardingGoalVisibility(); });
     $('#xpChip').onclick = openProgress;
@@ -1808,6 +1908,13 @@
       else if (b.dataset.action === 'preview-student') openStudentPreview(b.dataset.id);
     });
     $('#navTeacher').onclick = () => { if (!isTeacherAccount()) return; ui.view = 'teacher'; renderTeacher(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    $('#navAdmin').onclick = openAdminView;
+    $('#adminView').addEventListener('click', async e => {
+      const btn = e.target.closest('button'); if (!btn) return;
+      if (btn.id === 'adminRefreshBtn') await loadAdminUsers();
+      else if (btn.id === 'adminHomeBtn') { ui.view = 'home'; renderHome(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+      else if (btn.dataset.adminAction === 'set-role') await setAdminUserRole(btn.dataset.userId, btn.dataset.role);
+    });
     $('#profileContent').addEventListener('click', async e => {
       const equipBtn = e.target.closest('[data-equip-title]');
       if (equipBtn) { equipTitle(equipBtn.dataset.equipTitle); return; }

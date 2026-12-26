@@ -1,0 +1,110 @@
+// E2E online: tela inicial de login, cadastro só se escolher, sem autodeclaração de professor,
+// conta staff/admin criada para o administrador e promoção de aluno a professor pelo painel admin.
+import { chromium } from 'playwright-core';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { startRankServer } from '../scripts/rank-server.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const outDir = path.join(root, 'reports'); fs.mkdirSync(outDir, { recursive: true });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'krateus-admin-'));
+const srv = await startRankServer({
+  port: 0, dbPath: path.join(tmp, 'rank.sqlite'), secret: 'admin-e2e-secret-0123456789abcdef',
+  dateProvider: () => '2026-12-09', adminLogin: 'admin', adminPassword: 'adminpass', adminName: 'Administrador', adminSurname: 'Krateus',
+});
+const browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
+let adminCtx = null, candCtx = null, ok = false;
+const allErrors = [];
+async function fresh() {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 }, locale: 'pt-BR' });
+  const page = await ctx.newPage(); page.setDefaultTimeout(10000);
+  page.on('console', m => { if (m.type() === 'error') allErrors.push('console: ' + m.text()); });
+  page.on('pageerror', e => allErrors.push('pageerror: ' + e.message));
+  await page.clock.install({ time: new Date(2026, 11, 9, 12, 0, 0) });
+  await page.goto(srv.url, { waitUntil: 'load' }); await page.waitForTimeout(300);
+  return { ctx, page };
+}
+try {
+  // 1) Conta staff/administrador: primeiro acesso mostra LOGIN; cadastro só após escolher
+  const admin = await fresh(); adminCtx = admin.ctx; const ap = admin.page;
+  assert.equal(await ap.locator('#loginForm').isVisible(), true, 'primeira tela é o login');
+  assert.equal(await ap.locator('#signupForm').isHidden(), true, 'cadastro não aparece por padrão');
+  assert.equal(await ap.locator('#authTitle').innerText(), 'Entrar na sua conta');
+  assert.equal(await ap.locator('#signupTeacher').count(), 0, 'sem opção de autodeclarar professor');
+  assert.equal(await ap.locator('#showSignupBtn').isVisible(), true);
+  await ap.locator('#showSignupBtn').click(); await ap.waitForTimeout(60);
+  assert.equal(await ap.locator('#signupForm').isVisible(), true);
+  await ap.locator('#signupName').fill('Administrador'); await ap.locator('#signupSurname').fill('Krateus');
+  await ap.locator('#signupId').fill('admin'); await ap.locator('#signupPass').fill('adminpass'); await ap.locator('#signupPass2').fill('adminpass');
+  await ap.locator('#signupForm button[type=submit]').click();
+  await ap.locator('#adminView').waitFor({ state: 'visible' });
+  let st = await ap.evaluate(() => window.KrateusApp.getState());
+  assert.equal(st.auth.account.role, 'admin', 'conta staff/admin criada com papel administrativo');
+  assert.equal(st.auth.onboarded, true, 'admin não passa pelo onboarding de aluno');
+  assert.match(st.online.token, /^[a-f0-9]{64}$/, 'admin tem sessão no servidor');
+  assert.equal(await ap.locator('#navAdmin').isVisible(), true); assert.equal(await ap.locator('#navTeacher').isHidden(), true);
+  await ap.locator('#adminUserList').waitFor({ state: 'visible' });
+  const adminList = await ap.locator('#adminUserList').innerText();
+  assert.match(adminList, /Administrador Krateus/); assert.match(adminList, /Administrador \(staff\)/); assert.match(adminList, /Staff protegido/);
+  assert.equal(await ap.locator('#adminUserList [data-admin-action="set-role"]').count(), 0, 'staff não tem botão de rebaixar a si mesmo');
+  await ap.screenshot({ path: path.join(outDir, 'admin-painel.png') });
+  // logout volta para login por padrão
+  await ap.locator('#logoutBtn').click(); await ap.waitForTimeout(120);
+  assert.equal(await ap.locator('#loginForm').isVisible(), true); assert.equal(await ap.locator('#signupForm').isHidden(), true);
+  assert.match(await ap.locator('#loginAccountHint').innerText(), /Conta neste dispositivo: Administrador Krateus/);
+
+  // 2) Candidato cria conta por CPF: começa aluno e não vê painel admin/professor
+  const cand = await fresh(); candCtx = cand.ctx; const cp = cand.page;
+  await cp.locator('#showSignupBtn').click(); await cp.waitForTimeout(60);
+  await cp.locator('#signupName').fill('Carlos'); await cp.locator('#signupSurname').fill('Mendes');
+  await cp.locator('#signupId').fill('111.444.777-35'); await cp.locator('#signupPass').fill('segredo1'); await cp.locator('#signupPass2').fill('segredo1');
+  await cp.locator('#signupForm button[type=submit]').click(); await cp.locator('#onboardingView').waitFor({ state: 'visible' });
+  st = await cp.evaluate(() => window.KrateusApp.getState());
+  assert.equal(st.auth.account.role, 'student', 'cadastro por CPF começa como aluno');
+  assert.match(st.online.token, /^[a-f0-9]{64}$/);
+  await cp.locator('input[name="onboardGender"][value="male"]').check();
+  await cp.locator('#onboardingForm button[type=submit]').click(); await cp.locator('#homeView').waitFor({ state: 'visible' });
+  assert.equal(await cp.locator('#navTeacher').isHidden(), true, 'aluno não tem aba Professor');
+  assert.equal(await cp.locator('#navAdmin').isHidden(), true, 'aluno não tem aba Admin');
+  await cp.locator('#logoutBtn').click(); await cp.waitForTimeout(100);
+  assert.equal(await cp.locator('#loginForm').isVisible(), true);
+
+  // 3) Admin entra e promove Carlos a professor (única forma de virar professor)
+  await ap.locator('#loginId').fill('admin'); await ap.locator('#loginPass').fill('adminpass');
+  await ap.locator('#loginForm button[type=submit]').click(); await ap.locator('#adminView').waitFor({ state: 'visible' });
+  await ap.locator('#adminUserList').waitFor({ state: 'visible' }); await ap.waitForTimeout(150);
+  let carlosRow = ap.locator('.admin-user').filter({ hasText: 'Carlos Mendes' });
+  assert.equal(await carlosRow.count(), 1, 'Carlos aparece no painel admin');
+  assert.match(await carlosRow.innerText(), /Aluno/);
+  await carlosRow.locator('[data-admin-action="set-role"][data-role="teacher"]').click();
+  await ap.waitForFunction(() => { const row = [...document.querySelectorAll('.admin-user')].find(el => el.textContent.includes('Carlos Mendes')); return row && /Professor\(a\)/.test(row.textContent) && /Remover professor/.test(row.textContent); }, null, { timeout: 6000 });
+  carlosRow = ap.locator('.admin-user').filter({ hasText: 'Carlos Mendes' });
+  assert.match(await carlosRow.innerText(), /Professor\(a\)/);
+  assert.equal(await carlosRow.locator('[data-admin-action="set-role"][data-role="student"]').isVisible(), true);
+  const adminDump = await ap.locator('#adminView').innerText();
+  assert.ok(!/111\.444\.777-35|11144477735/.test(adminDump), 'painel admin não mostra CPF');
+
+  // 4) Carlos entra de novo: o servidor devolve papel teacher e abre o painel do professor
+  await cp.locator('#loginId').fill('111.444.777-35'); await cp.locator('#loginPass').fill('segredo1');
+  await cp.locator('#loginForm button[type=submit]').click();
+  await cp.locator('#teacherView').waitFor({ state: 'visible' }); await cp.waitForTimeout(200);
+  st = await cp.evaluate(() => window.KrateusApp.getState());
+  assert.equal(st.auth.account.role, 'teacher', 'promoção feita pelo admin chega ao usuário no próximo login');
+  assert.equal(await cp.locator('#navTeacher').isVisible(), true);
+  assert.equal(await cp.locator('#navAdmin').isHidden(), true);
+  assert.match(await cp.locator('#teacherName').innerText(), /Carlos Mendes/);
+  await cp.screenshot({ path: path.join(outDir, 'professor-promovido-pelo-admin.png') });
+  assert.deepEqual(allErrors, [], 'console/página sem erros: ' + allErrors.join(' | '));
+  ok = true;
+  console.log('Admin/professor E2E: 1/1 OK (login primeiro, sem autodeclaração, staff admin promove aluno a professor e papel chega no login)');
+} finally {
+  await adminCtx?.close().catch(() => {});
+  await candCtx?.close().catch(() => {});
+  await browser.close().catch(() => {});
+  await srv.close();
+  fs.rmSync(tmp, { recursive: true, force: true });
+  if (!ok) process.exitCode = 1;
+}

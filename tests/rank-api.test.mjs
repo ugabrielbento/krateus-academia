@@ -10,14 +10,16 @@ const dbPath = path.join(tmp, 'rank.sqlite');
 let today = '2026-12-01';
 const srv = await startRankServer({ port: 0, dbPath, secret: 'test-secret-rank-api-0123456789abcdef', dateProvider: () => today });
 const base = `http://127.0.0.1:${srv.port}`;
-async function api(route, { method = 'GET', body = null, token = null } = {}) {
+async function api(route, { method = 'GET', body = null, token = null, baseUrl = base } = {}) {
   const headers = {};
   if (body) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(base + route, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const res = await fetch(baseUrl + route, { method, headers, body: body ? JSON.stringify(body) : undefined });
   let data = null; try { data = await res.json(); } catch { /* resposta sem JSON */ }
   return { status: res.status, data };
 }
+const tmpAdmin = fs.mkdtempSync(path.join(os.tmpdir(), 'krateus-admin-'));
+let adminSrv = null;
 try {
   let r = await api('/api/health');
   assert.equal(r.status, 200); assert.equal(r.data.ok, true); assert.equal(r.data.date, '2026-12-01'); assert.equal(r.data.decayPerDay, 20);
@@ -98,8 +100,48 @@ try {
   // sem token não sincroniza
   r = await api('/api/sync', { method: 'POST', body: { name: 'X', surname: 'Y', xp: 1, streak: 1, equippedTitle: null } });
   assert.equal(r.status, 401);
-  console.log('Rank API: 1/1 OK (CPF protegido, login, ranking, títulos e perda por inatividade)');
+  // rotas administrativas exigem admin/staff; este servidor não tem admin configurado
+  r = await api('/api/admin/login', { method: 'POST', body: { login: 'admin', password: 'adminpass' } });
+  assert.equal(r.status, 401);
+  r = await api('/api/admin/users', { token: bToken });
+  assert.equal(r.status, 403, 'aluno comum não acessa o painel administrativo');
+
+  // segundo servidor com conta staff configurada: só admin promove/remove professor
+  adminSrv = await startRankServer({ port: 0, dbPath: path.join(tmpAdmin, 'admin.sqlite'), secret: 'admin-test-secret-0123456789abcdef', adminLogin: 'admin', adminPassword: 'adminpass', adminName: 'Administrador', adminSurname: 'Krateus' });
+  const adminBase = `http://127.0.0.1:${adminSrv.port}`;
+  r = await api('/api/admin/login', { method: 'POST', baseUrl: adminBase, body: { login: 'admin', password: 'errada' } });
+  assert.equal(r.status, 401);
+  r = await api('/api/admin/login', { method: 'POST', baseUrl: adminBase, body: { login: 'admin', password: 'adminpass' } });
+  assert.equal(r.status, 200); assert.equal(r.data.profile.role, 'admin'); assert.match(r.data.token, /^[a-f0-9]{64}$/);
+  const adminToken = r.data.token;
+  r = await api('/api/register', { method: 'POST', baseUrl: adminBase, body: { cpf: '529.982.247-25', name: 'Carlos', surname: 'Mendes', password: 'segredo1' } });
+  assert.equal(r.status, 201); assert.equal(r.data.profile.role, 'student', 'cadastro sempre começa como aluno');
+  const carlosToken = r.data.token;
+  r = await api('/api/admin/users', { baseUrl: adminBase, token: carlosToken });
+  assert.equal(r.status, 403, 'aluno não lista usuários');
+  r = await api('/api/admin/users', { baseUrl: adminBase, token: adminToken });
+  assert.equal(r.status, 200); assert.equal(r.data.users.length, 2);
+  const carlos = r.data.users.find(u => u.name === 'Carlos'); const adminUser = r.data.users.find(u => u.name === 'Administrador');
+  assert.ok(carlos && carlos.role === 'student'); assert.ok(adminUser && adminUser.role === 'admin' && adminUser.me === true);
+  assert.ok(!/52998224725|529\.982\.247-25|segredo1|adminpass/.test(JSON.stringify(r.data)), 'painel admin não expõe CPF nem senhas');
+  r = await api('/api/admin/role', { method: 'POST', baseUrl: adminBase, token: carlosToken, body: { userId: carlos.id, role: 'teacher' } });
+  assert.equal(r.status, 403, 'aluno não pode se tornar professor');
+  r = await api('/api/admin/role', { method: 'POST', baseUrl: adminBase, token: adminToken, body: { userId: carlos.id, role: 'teacher' } });
+  assert.equal(r.status, 200); assert.equal(r.data.user.role, 'teacher');
+  r = await api('/api/admin/role', { method: 'POST', baseUrl: adminBase, token: adminToken, body: { userId: adminUser.id, role: 'student' } });
+  assert.equal(r.status, 400, 'admin/staff não é rebaixado por esta tela');
+  r = await api('/api/login', { method: 'POST', baseUrl: adminBase, body: { cpf: '529.982.247-25', password: 'segredo1' } });
+  assert.equal(r.status, 200); assert.equal(r.data.profile.role, 'teacher', 'usuário promovido recebe o papel de professor ao entrar');
+  r = await api('/api/sync', { method: 'POST', baseUrl: adminBase, token: r.data.token, body: { name: 'Carlos', surname: 'Mendes', xp: 0, streak: 0, equippedTitle: null, role: 'admin', today: '2026-12-01' } });
+  assert.equal(r.status, 200); assert.equal(r.data.profile.role, 'teacher', 'sync não permite automudança de papel');
+  r = await api('/api/admin/role', { method: 'POST', baseUrl: adminBase, token: adminToken, body: { userId: carlos.id, role: 'student' } });
+  assert.equal(r.status, 200); assert.equal(r.data.user.role, 'student');
+  r = await api('/api/login', { method: 'POST', baseUrl: adminBase, body: { cpf: '529.982.247-25', password: 'segredo1' } });
+  assert.equal(r.status, 200); assert.equal(r.data.profile.role, 'student', 'usuário removido de professor volta a aluno');
+  console.log('Rank API: 1/1 OK (CPF protegido, login, ranking, títulos, perda por inatividade e admin/staff definindo professores)');
 } finally {
   await srv.close();
+  if (adminSrv) await adminSrv.close();
   fs.rmSync(tmp, { recursive: true, force: true });
+  fs.rmSync(tmpAdmin, { recursive: true, force: true });
 }

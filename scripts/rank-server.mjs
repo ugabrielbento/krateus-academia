@@ -59,12 +59,13 @@ function hashPassword(password, salt) {
   return crypto.scryptSync(String(password), salt, 64).toString('hex');
 }
 
-export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath = null, secret = null, dateProvider = null, rootDir = ROOT_DEFAULT, dataDir = null } = {}) {
+export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath = null, secret = null, dateProvider = null, rootDir = ROOT_DEFAULT, dataDir = null, adminLogin = null, adminPassword = null, adminName = null, adminSurname = null } = {}) {
   const root = path.resolve(rootDir);
   const dataDirectory = dataDir || process.env.DATA_DIR || path.join(root, 'data');
   const titles = loadTitles(root);
   const secretKey = readSecret(root, secret, dataDirectory);
   const cpfHash = cpf => crypto.createHmac('sha256', secretKey).update('cpf:' + cpf).digest('hex');
+  const adminHmac = login => crypto.createHmac('sha256', secretKey).update('admin:' + login).digest('hex');
   const dbFile = dbPath || process.env.KRATEUS_DB_PATH || path.join(dataDirectory, 'krateus-rank.sqlite');
   if (dbFile !== ':memory:') fs.mkdirSync(path.dirname(dbFile), { recursive: true });
   const db = new DatabaseSync(dbFile);
@@ -81,19 +82,40 @@ export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath 
     streak INTEGER NOT NULL DEFAULT 0,
     equipped_title TEXT,
     last_active_date TEXT,
+    role TEXT NOT NULL DEFAULT 'student',
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`);
+  const userCols = db.prepare('PRAGMA table_info(users)').all();
+  if (!userCols.some(c => c.name === 'role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'student'");
   const q = {
     byCpf: db.prepare('SELECT * FROM users WHERE cpf_hash = ?'),
     byToken: db.prepare('SELECT * FROM users WHERE token_hash = ?'),
     byId: db.prepare('SELECT * FROM users WHERE id = ?'),
     all: db.prepare('SELECT * FROM users'),
-    insert: db.prepare(`INSERT INTO users (cpf_hash, name, surname, password_hash, password_salt, token_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
+    insert: db.prepare(`INSERT INTO users (cpf_hash, name, surname, password_hash, password_salt, token_hash, role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
     token: db.prepare('UPDATE users SET token_hash = ?, updated_at = ? WHERE id = ?'),
     sync: db.prepare('UPDATE users SET name = ?, surname = ?, xp = ?, rank_score = ?, streak = ?, equipped_title = ?, last_active_date = ?, updated_at = ? WHERE id = ?'),
     reset: db.prepare('UPDATE users SET name = ?, surname = ?, xp = 0, rank_score = 0, streak = 0, equipped_title = NULL, last_active_date = NULL, updated_at = ? WHERE id = ?'),
+    setRole: db.prepare('UPDATE users SET role = ?, updated_at = ? WHERE id = ?'),
+    setPassword: db.prepare('UPDATE users SET password_hash = ?, password_salt = ?, updated_at = ? WHERE id = ?'),
   };
+
+  // Conta staff/administrador configurada por ambiente (ou opções de teste). Nunca há CPF em texto puro.
+  const envAdminLogin = adminLogin ?? process.env.KRATEUS_ADMIN_LOGIN ?? '';
+  const envAdminPass = adminPassword ?? process.env.KRATEUS_ADMIN_PASSWORD ?? '';
+  const adminLoginClean = String(envAdminLogin || '').trim();
+  const adminDigits = onlyDigits(adminLoginClean);
+  const adminIsCpf = adminLoginClean.length > 0 && isValidCpf(adminDigits);
+  const adminHash = adminLoginClean ? (adminIsCpf ? cpfHash(adminDigits) : adminHmac(adminLoginClean.toLowerCase())) : null;
+  if (adminLoginClean && String(envAdminPass).length >= 6) {
+    const aName = validName(adminName ?? process.env.KRATEUS_ADMIN_NAME ?? 'Administrador') || 'Administrador';
+    const aSurname = validName(adminSurname ?? process.env.KRATEUS_ADMIN_SURNAME ?? 'Krateus') || 'Krateus';
+    const now = new Date().toISOString(); const salt = crypto.randomBytes(16).toString('hex');
+    const existingAdmin = q.byCpf.get(adminHash);
+    if (!existingAdmin) q.insert.run(adminHash, aName, aSurname, hashPassword(envAdminPass, salt), salt, null, 'admin', now, now);
+    else { q.setRole.run('admin', now, existingAdmin.id); q.setPassword.run(hashPassword(envAdminPass, salt), salt, now, existingAdmin.id); }
+  }
 
   function effective(user, today) {
     let missed = 0;
@@ -113,7 +135,7 @@ export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath 
     const rows = ranked || sortedRanking(today, user.id);
     const mine = rows.find(r => r.user.id === user.id) || { rank: null, score: effective(user, today).score };
     return {
-      name: user.name, surname: user.surname, xp: user.xp, streak: user.streak,
+      name: user.name, surname: user.surname, xp: user.xp, streak: user.streak, role: user.role || 'student',
       rank: mine.rank, score: mine.score,
       equippedTitle: user.equipped_title || null,
       titleLabel: mine.title ? mine.title.name : null, titleTier: mine.title ? mine.title.tier : null,
@@ -164,7 +186,7 @@ export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath 
         if (q.byCpf.get(hash)) return send(res, 409, { error: 'Já existe uma conta com este CPF. Entre com CPF e senha.' });
         const salt = crypto.randomBytes(16).toString('hex'); const now = new Date().toISOString();
         const token = crypto.randomBytes(32).toString('hex');
-        const info = q.insert.run(hash, v.name, v.surname, hashPassword(v.password, salt), salt, sha256(token), now, now);
+        const info = q.insert.run(hash, v.name, v.surname, hashPassword(v.password, salt), salt, sha256(token), 'student', now, now);
         const user = q.byId.get(Number(info.lastInsertRowid));
         return send(res, 201, { token, profile: publicProfile(user, todayFrom(dateProvider)) });
       }
@@ -177,6 +199,39 @@ export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath 
         if (!user || expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return send(res, 401, { error: 'CPF ou senha inválidos.' });
         const token = issueToken(user);
         return send(res, 200, { token, profile: publicProfile(user, todayFrom(dateProvider)) });
+      }
+      if (url.pathname === '/api/admin/login' && req.method === 'POST') {
+        if (!adminHash) return send(res, 401, { error: 'Login administrativo não configurado.' });
+        const body = await readJson(req); const loginRaw = String(body.login ?? '').trim(); const password = String(body.password ?? '');
+        let candidateHash = null;
+        if (adminIsCpf) { const d = onlyDigits(loginRaw); if (isValidCpf(d)) candidateHash = cpfHash(d); }
+        else if (loginRaw) candidateHash = adminHmac(loginRaw.toLowerCase());
+        const user = candidateHash === adminHash ? q.byCpf.get(adminHash) : null;
+        const expected = user ? Buffer.from(user.password_hash, 'hex') : Buffer.alloc(64);
+        const actual = Buffer.from(hashPassword(password, user ? user.password_salt : '00000000000000000000000000000000'), 'hex');
+        if (!user || (user.role || 'student') !== 'admin' || expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return send(res, 401, { error: 'Login ou senha administrativa inválidos.' });
+        const token = issueToken(user);
+        return send(res, 200, { token, profile: publicProfile(user, todayFrom(dateProvider)) });
+      }
+      if (url.pathname.startsWith('/api/admin/')) {
+        const me = authUser(req); if (!me) return send(res, 401, { error: 'Sessão expirada. Entre novamente com a conta administrativa.' });
+        if ((me.role || 'student') !== 'admin') return send(res, 403, { error: 'Acesso restrito ao administrador/staff.' });
+        if (url.pathname === '/api/admin/users' && req.method === 'GET') {
+          const today = todayFrom(dateProvider); const roleOrder = { admin: 0, teacher: 1, student: 2 };
+          const users = q.all.all().map(u => ({ id: u.id, name: u.name, surname: u.surname, role: u.role || 'student', xp: Number(u.xp || 0), score: effective(u, today).score, me: u.id === me.id }))
+            .sort((a, b) => (roleOrder[a.role] ?? 9) - (roleOrder[b.role] ?? 9) || a.name.localeCompare(b.name, 'pt-BR') || a.id - b.id);
+          return send(res, 200, { users });
+        }
+        if (url.pathname === '/api/admin/role' && req.method === 'POST') {
+          const body = await readJson(req); const userId = Number(body.userId); const role = String(body.role || '');
+          if (!Number.isInteger(userId) || !['teacher', 'student'].includes(role)) return send(res, 400, { error: 'Papel inválido. Use teacher ou student.' });
+          const target = q.byId.get(userId); if (!target) return send(res, 404, { error: 'Usuário não encontrado.' });
+          if ((target.role || 'student') === 'admin') return send(res, 400, { error: 'O papel de administrador/staff não pode ser alterado por esta tela.' });
+          const now = new Date().toISOString(); q.setRole.run(role, now, userId);
+          const updated = q.byId.get(userId); const today = todayFrom(dateProvider);
+          return send(res, 200, { user: { id: updated.id, name: updated.name, surname: updated.surname, role: updated.role, xp: Number(updated.xp || 0), score: effective(updated, today).score, me: updated.id === me.id } });
+        }
+        return send(res, 404, { error: 'Rota administrativa não encontrada.' });
       }
       if (url.pathname === '/api/sync' && req.method === 'POST') {
         const user = authUser(req); if (!user) return send(res, 401, { error: 'Sessão expirada. Entre novamente com CPF e senha.' });

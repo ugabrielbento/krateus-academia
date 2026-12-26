@@ -10,6 +10,14 @@ services:
         generateValue: true
       - key: DATA_DIR
         value: /data
+      - key: KRATEUS_ADMIN_LOGIN
+        value: admin
+      - key: KRATEUS_ADMIN_PASSWORD
+        generateValue: true
+      - key: KRATEUS_ADMIN_NAME
+        value: Administrador
+      - key: KRATEUS_ADMIN_SURNAME
+        value: Krateus
     disk:
       name: krateus-data
       mountPath: /data

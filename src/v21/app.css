@@ -62,6 +62,10 @@ em{font-style:normal}
 .onboarding-form .form-error{margin:0 0 8px}
 .onboarding-form button.primary{width:100%}
 .auth-note{font-size:11px;color:#819bb8;line-height:1.45;margin:12px 0 0;border-top:1px solid #1d3657;padding-top:10px}
+.auth-switch{margin-top:4px;text-align:center;font-size:12px;color:#9db7d5;min-height:20px}
+.link-btn{width:auto;min-height:0;padding:2px 4px;background:transparent;border:0;color:#ffb357;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.link-btn[hidden]{display:none!important}
+.link-btn b{font-weight:800;color:#ffb357}
 @media(max-width:520px){.choice-grid.two,.two-col{grid-template-columns:1fr}.view.gate-view{padding:14px 12px 28px}.auth-card{padding:18px 16px}.auth-card h1{font-size:23px}}
 
 /* ---------- Estrutura ---------- */
@@ -324,6 +328,19 @@ dialog#summaryDialog{width:min(94vw,560px)}
 .student-plan-days p small{display:block;color:#9cb7d6;font-size:10.5px;margin-top:3px;line-height:1.4}
 .teacher-rank-banner{padding:10px 12px;background:#0d2f2a;border:1px solid #1c6658;border-radius:12px;margin-bottom:10px}
 .teacher-rank-banner h3{margin:6px 0 2px;color:#fff}
+/* Administração (staff) */
+.admin-card{padding:18px}
+.admin-card em{font-style:normal;font-size:10px;letter-spacing:1px;color:#ffb357;font-weight:800}
+.admin-card h1{font-size:24px;line-height:1.15;margin:4px 0 3px;color:#fff;letter-spacing:-.4px}
+.admin-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+.admin-user-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.admin-user{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#081a33;border:1px solid #1d3555;border-radius:14px;padding:10px 12px}
+.admin-user-who{flex:1 1 180px;min-width:0}
+.admin-user-who b{display:block;font-size:13.5px;color:#fff;line-height:1.25;overflow-wrap:anywhere}
+.admin-user-who small{display:block;font-size:10.5px;color:#93aecb;line-height:1.35;margin-top:2px}
+.admin-user .admin-role-chip{flex:0 0 auto}
+.admin-user button{flex:0 0 auto}
+@media(max-width:480px){.admin-user{align-items:flex-start}.admin-user button{width:100%!important}}
 @media(max-width:520px){.teacher-add-form .input-grid{grid-template-columns:1fr}}
 #swapExerciseBtn{width:100%;margin:8px 0 10px}
 .swap-option{display:block;width:100%;text-align:left;margin:8px 0;padding:10px 12px}

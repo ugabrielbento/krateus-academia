@@ -1,6 +1,7 @@
 // Utilitários de teste Node (sem DOM). Importa o motor real e extrai o catálogo imutável da v20.
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -24,14 +25,14 @@ export const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n
 export const diffDays = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
 export const weekday = s => parse(s).getDay();
 
-export function buildSeedState({ engine, template = 'male', level = 'intermediate', equipment = 'academy', limitations = [], lowerEmphasis = template === 'female', programStart = null, completedDates = [], activeDate = null, loadKg = 20, repsByExercise = null, anatomyModel = template, nextCycleSettings = null, imc = [], sound = false, legacyLog = [], legacyMarks = {}, xpOverride = null, name = 'Atleta', surname = 'Teste', chests = {}, equippedTitle = null } = {}) {
+export function buildSeedState({ engine, template = 'male', level = 'intermediate', equipment = 'academy', limitations = [], lowerEmphasis = template === 'female', programStart = null, completedDates = [], activeDate = null, loadKg = 20, repsByExercise = null, anatomyModel = template, nextCycleSettings = null, imc = [], sound = false, legacyLog = [], legacyMarks = {}, xpOverride = null, name = 'Atleta', surname = 'Teste', chests = {}, equippedTitle = null, role = 'student', login = 'teste@krateus.fit', loginType = 'email', password = null } = {}) {
   const goal = anatomyModel === 'female' && lowerEmphasis ? 'glutes' : 'muscle';
   const state = {
     schema: 21, anatomyModel, trainingTemplate: template, level, equipment, limitations: limitations.slice(), lowerEmphasis,
     nextCycleSettings, programStart, cycles: [], sessions: [], activeSessionId: null, xp: 0, lastLoads: {}, imc: imc.slice(), sound,
     legacyLog: legacyLog.slice(), legacyMarks: { ...legacyMarks }, restChoices: {},
     auth: {
-      account: { login: 'teste@krateus.fit', loginType: 'email', name, surname, salt: 'seed-salt', passwordHash: 'seed-hash', createdAt: '2026-12-01T12:00:00.000Z' },
+      account: { login, loginType, name, surname, salt: 'seed-salt', passwordHash: password ? 'sha256:' + crypto.createHash('sha256').update('seed-salt:' + password).digest('hex') : 'seed-hash', createdAt: '2026-12-01T12:00:00.000Z', role },
       signedIn: true, onboarded: true, legacy: false,
     },
     profile: { gender: anatomyModel, goal, goalLabel: E.ONBOARDING_GOALS[goal].label, level, equipment },

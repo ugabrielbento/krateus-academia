@@ -94,12 +94,26 @@ async function calendarMap(page) {
 await test('conta local: cadastro com CPF, onboarding mulher/glúteos, plano semanal, início em dia selecionado, login e mobile', async () => {
   const ctx = await openApp({ time: T(2026, 12, 9), fresh: true });
   const { page, errors } = ctx;
-  assert.equal(await page.locator('#authView').isVisible(), true, 'primeiro acesso mostra criar conta');
+  assert.equal(await page.locator('#authView').isVisible(), true, 'primeiro acesso mostra login');
   assert.equal(await page.locator('#appMain').isHidden(), true, 'app fica oculto sem login');
   assert.equal(await page.locator('#dock').isHidden(), true);
+  assert.equal(await page.locator('#loginForm').isVisible(), true, 'tela inicial é o login');
+  assert.equal(await page.locator('#signupForm').isHidden(), true, 'criar conta só aparece se a pessoa escolher');
+  assert.equal(await page.locator('#authTitle').innerText(), 'Entrar na sua conta');
+  assert.equal(await page.locator('#signupTeacher').count(), 0, 'cadastro não tem opção de autodeclarar professor');
+  assert.equal(await page.locator('#showSignupBtn').isVisible(), true);
+  assert.ok(!/recuper|esqueci/i.test(await page.locator('#authView').innerText()), 'sem recuperação de conta');
+  await page.locator('#loginId').fill('529.982.247-25'); await page.locator('#loginPass').fill('qualquer1');
+  await jsClick(page.locator('#loginForm button[type=submit]')); await page.waitForTimeout(80);
+  assert.match(await page.locator('#loginError').innerText(), /inválidos/, 'sem conta, login responde genérico');
+  assert.equal(await page.locator('#loginForm').isVisible(), true);
+  // só entra no cadastro quando a pessoa escolhe
+  await page.locator('#showSignupBtn').click(); await page.waitForTimeout(80);
   assert.equal(await page.locator('#signupForm').isVisible(), true);
   assert.equal(await page.locator('#loginForm').isHidden(), true);
   assert.equal(await page.locator('#authTitle').innerText(), 'Criar sua conta');
+  assert.equal(await page.locator('#showLoginBtn').isVisible(), true);
+  assert.equal(await page.locator('#showSignupBtn').isHidden(), true);
   assert.equal(await page.locator('#anatMale, #anatFemale, .anatomy-seg').count(), 0, 'seletor de anatomia removido do HTML');
   // validações de cadastro
   await page.locator('#signupName').fill('Maria'); await page.locator('#signupSurname').fill('Silva');
@@ -120,7 +134,7 @@ await test('conta local: cadastro com CPF, onboarding mulher/glúteos, plano sem
   assert.equal(st.auth.account.login, null, 'CPF não é guardado em texto puro');
   assert.equal(st.auth.account.loginType, 'cpf'); assert.equal(st.auth.account.loginMasked, undefined, 'nem máscara de CPF fica guardada no estado local');
   assert.equal('loginMasked' in st.auth.account, false, 'conta por CPF não guarda máscara');
-  assert.match(st.auth.account.loginHash, /^sha256:/); assert.equal(st.auth.account.name, 'Maria'); assert.equal(st.auth.account.surname, 'Silva');
+  assert.match(st.auth.account.loginHash, /^sha256:/); assert.equal(st.auth.account.name, 'Maria'); assert.equal(st.auth.account.surname, 'Silva'); assert.equal(st.auth.account.role, 'student');
   assert.equal(st.auth.signedIn, true); assert.equal(st.auth.onboarded, false); assert.equal(st.profile, null);
   assert.ok(!/segredo1/.test(JSON.stringify(st.auth.account)), 'senha não é gravada em texto puro');
   assert.ok(!/52998224725|529\.982\.247-25/.test(JSON.stringify(st)), 'CPF não fica exposto no estado local');
@@ -181,7 +195,9 @@ await test('conta local: cadastro com CPF, onboarding mulher/glúteos, plano sem
   // mobile 390x844: login/cadastro e onboarding sem overflow
   const mctx = await openApp({ time: T(2026, 12, 9), fresh: true, viewport: { width: 390, height: 844 } });
   const mp = mctx.page; const mOverflow = () => mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  assert.equal(await mp.locator('#authView').isVisible(), true); assert.ok(await mOverflow() <= 1, 'overflow no cadastro');
+  assert.equal(await mp.locator('#authView').isVisible(), true); assert.equal(await mp.locator('#loginForm').isVisible(), true); assert.ok(await mOverflow() <= 1, 'overflow no login');
+  await mp.locator('#showSignupBtn').click(); await mp.waitForTimeout(60);
+  assert.equal(await mp.locator('#signupForm').isVisible(), true); assert.ok(await mOverflow() <= 1, 'overflow no cadastro');
   await mp.locator('#signupName').fill('Ana'); await mp.locator('#signupSurname').fill('Costa');
   await mp.locator('#signupId').fill('mobile@exemplo.com'); await mp.locator('#signupPass').fill('segredo1'); await mp.locator('#signupPass2').fill('segredo1');
   await mp.locator('#signupForm button[type=submit]').click(); await mp.locator('#onboardingView').waitFor({ state: 'visible' });
@@ -193,6 +209,8 @@ await test('conta local: cadastro com CPF, onboarding mulher/glúteos, plano sem
 await test('conta local: cadastro por e-mail, onboarding homem e troca de objetivo para glúteos bloqueada no perfil homem', async () => {
   const ctx = await openApp({ time: T(2026, 12, 9), fresh: true });
   const { page, errors } = ctx;
+  assert.equal(await page.locator('#loginForm').isVisible(), true);
+  await page.locator('#showSignupBtn').click(); await page.waitForTimeout(60);
   await page.locator('#signupName').fill('João'); await page.locator('#signupSurname').fill('Pereira');
   await page.locator('#signupId').fill('Aluno@Exemplo.com'); await page.locator('#signupPass').fill('senha123'); await page.locator('#signupPass2').fill('senha123');
   await jsClick(page.locator('#signupForm button[type=submit]')); await page.locator('#onboardingView').waitFor({ state: 'visible' });
@@ -221,6 +239,8 @@ await test('conta local: cadastro por e-mail, onboarding homem e troca de objeti
 await test('conta local: cadastro por usuário e login sem diferenciar maiúsculas', async () => {
   const ctx = await openApp({ time: T(2026, 12, 9), fresh: true });
   const { page, errors } = ctx;
+  assert.equal(await page.locator('#loginForm').isVisible(), true);
+  await page.locator('#showSignupBtn').click(); await page.waitForTimeout(60);
   await page.locator('#signupName').fill('Lucas'); await page.locator('#signupSurname').fill('Andrade');
   await page.locator('#signupId').fill('Aluno.Teste_1'); await page.locator('#signupPass').fill('senha123'); await page.locator('#signupPass2').fill('senha123');
   await jsClick(page.locator('#signupForm button[type=submit]')); await page.locator('#onboardingView').waitFor({ state: 'visible' });
@@ -1105,17 +1125,16 @@ await test('treino: cancelar treino pede confirmação, marca como cancelado/fal
   await finish(ctx);
 });
 
-// 12 — Ala do professor
-await test('professor: cadastro, painel, alunos, treino com nome do professor, XP/emblemas, perfil público e login', async () => {
-  const ctx = await openApp({ time: T(2026, 12, 9), fresh: true });
+// 12 — Ala do professor (papel atribuído pelo administrador)
+await test('professor: painel do professor com papel definido pelo admin, alunos, treino com nome do professor, XP/emblemas, perfil público e login', async () => {
+  const seed = buildSeedState({ engine, ...CFG_M, name: 'Carlos', surname: 'Mendes', role: 'teacher', login: 'professor.carlos', loginType: 'username', password: 'segredo1' });
+  const ctx = await openApp({ time: T(2026, 12, 9), seed });
   const { page, errors } = ctx;
-  await page.locator('#signupName').fill('Carlos'); await page.locator('#signupSurname').fill('Mendes');
-  await page.locator('#signupId').fill('professor.carlos'); await page.locator('#signupPass').fill('segredo1'); await page.locator('#signupPass2').fill('segredo1');
-  await page.locator('#signupTeacher').check();
-  await jsClick(page.locator('#signupForm button[type=submit]'));
-  await page.locator('#teacherView').waitFor({ state: 'visible' });
   let st = await stateOf(page);
   assert.equal(st.auth.account.role, 'teacher'); assert.equal(st.auth.onboarded, true);
+  assert.equal(await page.locator('#navTeacher').isVisible(), true, 'professor tem aba Professor');
+  assert.equal(await page.locator('#navAdmin').isHidden(), true, 'professor não tem aba Admin');
+  await page.locator('#navTeacher').click(); await page.locator('#teacherView').waitFor({ state: 'visible' });
   assert.match(await page.locator('#teacherName').innerText(), /Carlos Mendes/);
   assert.match(await page.locator('#teacherStats').innerText(), /Professor Iniciante/);
   assert.equal(await page.locator('#navTeacher').isVisible(), true);
