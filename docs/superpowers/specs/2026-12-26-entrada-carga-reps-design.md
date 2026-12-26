@@ -14,7 +14,7 @@ Na execução do treino, o usuário não deve precisar digitar para registrar s�
 - **Repetições:** grade de botões pequenos de **1 a 30**, sem digitação; clique seleciona. A última repetição usada no exercício já começa marcada.
 - **Histórico por exercício:** `lastLoads` (já existe) e `lastReps` (novo campo aditivo em `kfsetsV8`, schema 21), atualizados ao registrar ou corrigir série, persistindo entre séries, recargas e próximos treinos.
 - Ao corrigir uma série concluída, mostrar os valores salvos daquela série.
-- **Apagar histórico:** na área de Progresso, botão "Apagar histórico" com confirmação em duas etapas remove treinos, cargas, repetições, legado e XP, preservando conta/perfil, IMC e ajustes do plano.
+- **Apagar histórico:** na área de Progresso, botão "Apagar histórico" com confirmação em duas etapas remove treinos, cargas, repetições, legado e XP, preservando conta/perfil, IMC e ajustes do plano. Na execução, "Limpar histórico deste exercício" limpa só a carga/repetição pré-indicada do exercício atual e impede que sessões antigas ressuscitem o histórico.
 - Sem histórico (primeiro treino), carga vazia e repetições sem seleção; o formulário continua validando carga obrigatória (exceto peso corporal) e repetição escolhida.
 
 ## Não objetivos

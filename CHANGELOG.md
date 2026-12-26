@@ -15,7 +15,7 @@
 - **Cabeçalho sem Anatomia Masculino/Feminino**: seletor removido; `anatomyModel` deriva do gênero do cadastro/perfil e não muda ao ajustar a divisão em “Ajustar plano”.
 - **Kettlebells em 2D**: os 3 GIFs de vídeos 3D do brickgym foram substituídos por mídia 2D (ExerciseGIF e PasteLift); créditos no rodapé da biblioteca, manifesto e CSV.
 - Troca de exercício na sessão (qualquer exercício, antes da primeira série): até 2 alternativas atuais do mesmo músculo/função, de preferência com outro equipamento, respeitando limitações e modo do plano; histórico registra o original ("Trocado: ...").
-- Entrada prática de carga e repetições: carga digitável para valores quebrados + chips de um toque (última carga e presets de 1 a 100 kg), repetições em grade de botões 1–30, histórico por exercício pré-indicado (`lastReps`) e botão "Apagar histórico" em Progresso com confirmação em duas etapas (remove treinos, cargas, repetições e XP; preserva conta, IMC e plano).
+- Entrada prática de carga e repetições: carga digitável para valores quebrados + chips de um toque (última carga e presets de 1 a 100 kg), repetições em grade de botões 1–30, histórico por exercício pré-indicado (`lastReps`) com fallback de sessões antigas, feedback tátil nos botões e limpeza do histórico só do exercício em uso; botão "Apagar histórico" em Progresso com confirmação em duas etapas (remove treinos, cargas, repetições, `clearedHistory` e XP; preserva conta, IMC e plano).
 - Testes novos/atualizados: conta local/CPF/e-mail/usuário, onboarding mulher/homem, início em dia selecionado, descanso opcional, remoção de rótulos e do seletor de anatomia, biblioteca 743 com Kettlebells 2D.
 
 ### Alterado
@@ -23,6 +23,7 @@
 - `Leg_Press` trocado pelo GIF da internet (`sled 45° leg press`) para corrigir o joelho afundando no fim; original preservado localmente, fora do app.
 - Removidos da interface os rótulos “Animação 2D”, “Demonstração 2D da internet”, “revisão técnica pendente” e “GIF disponível”; legendas de GIF removidas; crédito permanece no rodapé/CSV/manifesto.
 - Descanso opcional não inicia mais sozinho ao clicar na sugestão: escolhe o treino e exibe “Iniciar treino”. Datas futuras selecionadas agora podem iniciar o treino; datas passadas sem treino continuam sem início.
+- Removido o botão “Continuar treino” duplicado dentro do card do dia: com sessão em andamento, a retomada fica somente no aviso superior (`#activeBanner`) e a nota do card orienta a usá-lo.
 - `build-v21.mjs` deixa de embutir exercícios/mídias removidos; relatório informa `sourceCatalogCount`, `catalogCount`, `removedCatalogCount` e `removedByCategory`.
 - `data/controle-897.csv`: 154 linhas marcadas como “Removido do catálogo” (fora da musculação); 743 ativas com GIF; 3 linhas Kettlebell atualizadas para mídia 2D.
 - Rodapé da biblioteca credita © Gym visual, © ExerciseGIF e © PasteLift; manifesto (`data/gifs-internet.json`) zera `internetVideoGif` e registra `internet2dGif: 3`.

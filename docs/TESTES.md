@@ -76,11 +76,13 @@ Geradas capturas sem relógio falso, offline: `reports/shots/desktop-home.png`, 
 
 - `node scripts/build-v21.mjs`: build offline v21 gerado.
 - `node --test tests/engine-v21.test.mjs`: 14/14 PASS (alternativas atuais, filtros de equipamento/limitação, fallback e cobertura dos planos).
-- `node tests/e2e-v21.mjs`: 18/18 PASS em Chrome real (troca antes da 1ª série, persistência, resumo, ausência de alternativa compatível, chips de carga, grade 1–30 com histórico pré-indicado e apagar histórico com confirmação).
+- `node tests/e2e-v21.mjs`: 18/18 PASS em Chrome real (troca antes da 1ª série, persistência, resumo, ausência de alternativa compatível, chips de carga, grade 1–30 com histórico pré-indicado, mensagem “Última carga: X kg × Y rep.”, limpeza só do exercício com bloqueio de fallback antigo, apagar histórico com confirmação e recarga).
+- Regressão do botão duplicado: com sessão em andamento no dia selecionado, `#activeBanner [data-action="continue-session"]` existe (1) e `#dayDetails [data-action="continue-session"]` não existe (0); a nota do card aponta para “Continuar treino” no aviso superior. O teste “treino” cobre o caso após voltar ao calendário.
+- O print com “Anatomia · Masculino · Feminino” era DOM antigo da aba aberta antes do rebuild: o arquivo servido em `http://127.0.0.1:8766/dist/KRATEUS-FIT-v21.html` e o build têm 0 ocorrências de `.anatomy-seg/#anatMale/#anatFemale`; após recarregar a aba real, o cabeçalho ficou “KRATEUS FIT · 90 XP · Sair”, com 1 botão “Continuar treino” apenas no aviso superior e 0 no card do dia.
 
 ## Atualização v21 (26/12/2026) — conta local, onboarding, início por dia selecionado e Kettlebells 2D
 
-- `node scripts/build-v21.mjs`: PASS; `dist/KRATEUS-FIT-v21.html` com 77.835.497 bytes, `catalogCount: 743`, `totalGifExercises: 743`, `internetGifCount: 740`, `overriddenApprovedCount: 1`, `internetGifMissing: 0`.
+- `node scripts/build-v21.mjs`: PASS; `dist/KRATEUS-FIT-v21.html` com 77.842.614 bytes, `catalogCount: 743`, `totalGifExercises: 743`, `internetGifCount: 740`, `overriddenApprovedCount: 1`, `internetGifMissing: 0`.
 - `node tests/engine-v21.test.mjs`: 14/14 PASS; o caso novo cobre `planFromOnboarding` (mulher/glúteos → divisão feminina + ênfase; homem → divisão masculina; mulher/emagrecer → divisão feminina sem ênfase; fallback determinístico).
 - `node tests/e2e-v21.mjs`: 18/18 PASS em Chrome real. Casos novos/atualizados:
   - conta local por CPF (validação de CPF, senha mínima, confirmação, hash SHA-256 sem senha em texto puro), onboarding mulher/glúteos, plano no calendário, início de treino em dia futuro selecionado, Sair, login com CPF formatado, sessão retomada e persistência após recarregar; mobile 390×844 sem overflow em cadastro/onboarding;
