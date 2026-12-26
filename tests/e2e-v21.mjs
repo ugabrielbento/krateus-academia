@@ -667,6 +667,20 @@ await test('carga e repetições: chips de carga, grade 1–30, histórico pré-
   st = await stateOf(page);
   assert.equal(st.lastReps.Leg_Press, 15, 'correção também atualiza histórico');
   assert.equal(st.sessions.find(s => s.status === 'in_progress').exercises[0].setRecords[1].reps, 15);
+  assert.match(await page.locator('#loadHint').innerText(), /Última carga: 20,5 kg × 15 rep/);
+  // limpar somente o histórico deste exercício também impede o fallback de sessões antigas
+  assert.equal(await page.locator('#clearExerciseHistoryBtn').isVisible(), true);
+  await jsClick(page.locator('#clearExerciseHistoryBtn')); await page.waitForTimeout(100);
+  st = await stateOf(page);
+  assert.equal(st.lastLoads.Leg_Press, undefined); assert.equal(st.lastReps.Leg_Press, undefined);
+  assert.equal(st.clearedHistory.Leg_Press, true);
+  assert.equal(await page.locator('#load').inputValue(), '');
+  assert.equal(await page.locator('#reps').inputValue(), '');
+  assert.equal(await page.locator('#clearExerciseHistoryBtn').isHidden(), true);
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 }); await page.waitForTimeout(400);
+  await page.locator('#activeBanner [data-action="continue-session"]').click(); await page.waitForTimeout(350);
+  assert.equal(await page.locator('#load').inputValue(), '');
+  assert.equal(await page.locator('#reps').inputValue(), '');
   assert.deepEqual(errors, []);
   await finish(ctx);
 });
@@ -689,7 +703,7 @@ await test('progresso: apagar histórico pede confirmação, remove treinos/carg
   await jsClick(page.locator('#clearHistoryConfirmBtn')); await page.waitForTimeout(150);
   st = await stateOf(page);
   assert.equal(st.sessions.length, 0); assert.equal(st.cycles.length, 0); assert.equal(st.programStart, null);
-  assert.equal(st.xp, 0); assert.deepEqual(st.lastLoads, {}); assert.deepEqual(st.lastReps, {});
+  assert.equal(st.xp, 0); assert.deepEqual(st.lastLoads, {}); assert.deepEqual(st.lastReps, {}); assert.deepEqual(st.clearedHistory, {});
   assert.deepEqual(st.legacyLog, []); assert.deepEqual(st.legacyMarks, {});
   assert.equal(st.auth?.signedIn, true, 'conta local preservada');
   assert.equal(await page.locator('#progressDialog').evaluate(el => el.open), false);

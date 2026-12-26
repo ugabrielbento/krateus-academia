@@ -79,7 +79,7 @@
     return {
       schema: SCHEMA, anatomyModel: 'male', trainingTemplate: 'male', level: 'intermediate', equipment: 'academy',
       limitations: [], lowerEmphasis: false, nextCycleSettings: null, programStart: null, cycles: [], sessions: [],
-      activeSessionId: null, xp: 0, lastLoads: {}, lastReps: {}, imc: [], sound: true, legacyLog: [], legacyMarks: {},
+      activeSessionId: null, xp: 0, lastLoads: {}, lastReps: {}, clearedHistory: {}, imc: [], sound: true, legacyLog: [], legacyMarks: {},
       restChoices: {}, auth: freshAuth(), profile: null,
     };
   }
@@ -100,6 +100,7 @@
       st.sessions = Array.isArray(st.sessions) ? st.sessions : [];
       st.lastLoads = st.lastLoads && typeof st.lastLoads === 'object' ? st.lastLoads : {};
       st.lastReps = st.lastReps && typeof st.lastReps === 'object' ? st.lastReps : {};
+      st.clearedHistory = st.clearedHistory && typeof st.clearedHistory === 'object' ? st.clearedHistory : {};
       st.imc = Array.isArray(st.imc) ? st.imc : [];
       st.legacyLog = Array.isArray(st.legacyLog) ? st.legacyLog : [];
       st.legacyMarks = st.legacyMarks && typeof st.legacyMarks === 'object' ? st.legacyMarks : {};
@@ -428,6 +429,7 @@
   }
   function lastLoadFor(exerciseId) { return Number.isFinite(state.lastLoads[exerciseId]) ? state.lastLoads[exerciseId] : null; }
   function lastRepsFor(exerciseId, beforeDate) {
+    if (state.clearedHistory?.[exerciseId]) return null;
     if (Number.isFinite(state.lastReps?.[exerciseId])) return state.lastReps[exerciseId];
     const list = state.sessions.filter(s => s.status === 'completed' && s.date < (beforeDate || '9999-12-31')).sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
     for (const s of list) {
@@ -718,7 +720,7 @@
   function openProgress() { renderProgress(); $('#progressDialog').showModal(); }
   function clearTrainingHistory() {
     state.sessions = []; state.cycles = []; state.programStart = null; state.nextCycleSettings = null; state.activeSessionId = null;
-    state.xp = 0; state.lastLoads = {}; state.lastReps = {}; state.legacyLog = []; state.legacyMarks = {}; state.restChoices = {};
+    state.xp = 0; state.lastLoads = {}; state.lastReps = {}; state.clearedHistory = {}; state.legacyLog = []; state.legacyMarks = {}; state.restChoices = {};
     save();
     ui.view = 'home'; ui.completedSessionId = null; ui.editingSet = null; ui.currentExIndex = 0; ui.selectedDate = todayStr(); ui.month = monthKeyOf(todayStr());
     $('#progressDialog').close();
@@ -851,6 +853,7 @@
     record.loadKg = loadKg; record.reps = reps; record.done = true;
     state.lastReps = state.lastReps || {};
     state.lastReps[ex.exerciseId] = reps;
+    if (state.clearedHistory) delete state.clearedHistory[ex.exerciseId];
     if (newlyDone) {
       record.completedAt = new Date().toISOString(); record.xpAwarded = true;
       session.xpAwardedSets = (session.xpAwardedSets || 0) + 1; state.xp = (state.xp || 0) + 10;
@@ -933,6 +936,15 @@
     syncAnatomyForCurrent();
   }
   const LOAD_PRESETS = [1, 5, 10, 15, 20, 30, 40, 50, 60, 80, 100];
+  function tapFeedback(ms = 6) { try { navigator.vibrate?.(ms); } catch { /* sem vibração */ } }
+  function clearExerciseHistory(exerciseId) {
+    if (!exerciseId) return;
+    if (state.lastLoads) delete state.lastLoads[exerciseId];
+    if (state.lastReps) delete state.lastReps[exerciseId];
+    state.clearedHistory = state.clearedHistory || {};
+    state.clearedHistory[exerciseId] = true;
+    save(); renderExecution(); showToast('Histórico deste exercício apagado.');
+  }
   function parseLoadInputValue() {
     const raw = String($('#load')?.value ?? '').trim().replace(',', '.');
     return raw !== '' && /^\d+(?:\.\d{1,2})?$/.test(raw) ? Number(raw) : null;
@@ -1071,9 +1083,11 @@
     $('#reps').value = repsValue != null ? String(repsValue) : '';
     renderLoadChips(lastLoad);
     renderRepsGrid(repsValue);
-    $('#loadHint').textContent = `${bw ? 'Opcional para peso corporal. ' : ''}${lastLoad != null ? 'Última carga: ' + fmtKg(lastLoad) + ' kg · toque ou digite.' : 'Digite ou toque em um valor em kg.'}`;
+    $('#loadHint').textContent = `${bw ? 'Opcional para peso corporal. ' : ''}${lastLoad != null ? 'Última carga: ' + fmtKg(lastLoad) + ' kg' + (lastReps != null ? ' × ' + lastReps + ' rep.' : '') + ' · toque ou digite.' : 'Digite ou toque em um valor em kg.'}`;
     $('#load').placeholder = bw ? 'Opcional' : 'Ex.: 20';
     $('#load').required = !bw;
+    const clearHistBtn = $('#clearExerciseHistoryBtn');
+    if (clearHistBtn) clearHistBtn.hidden = editing || (lastLoad == null && lastReps == null);
     $('#setError').textContent = '';
     // Sugestão de progressão baseada no último treino concluído deste exercício (nunca aplicada automaticamente)
     const sgBox = $('#suggestion'); let sg = null;
@@ -1157,13 +1171,17 @@
     $('#loadChips').addEventListener('click', e => {
       const btn = e.target.closest('[data-load-value]'); if (!btn) return;
       $('#load').value = String(btn.dataset.loadValue).replace('.', ',');
-      syncLoadChips();
+      syncLoadChips(); tapFeedback();
     });
     $('#load').addEventListener('input', syncLoadChips);
     $('#repsGrid').addEventListener('click', e => {
       const btn = e.target.closest('[data-reps]'); if (!btn) return;
-      selectRepsValue(btn.dataset.reps);
+      selectRepsValue(btn.dataset.reps); tapFeedback();
     });
+    $('#clearExerciseHistoryBtn').onclick = () => {
+      const session = activeSession(); const ex = session?.exercises[ui.currentExIndex];
+      if (ex) clearExerciseHistory(ex.exerciseId);
+    };
     $('#setIndicators').addEventListener('click', e => {
       const chip = e.target.closest('[data-set]'); if (!chip || chip.disabled) return;
       const session = activeSession(); if (!session) return;
