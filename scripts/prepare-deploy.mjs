@@ -29,14 +29,20 @@ fs.mkdirSync(path.join(nodeDir, 'scripts'), { recursive: true });
 fs.mkdirSync(path.join(nodeDir, 'src/v21'), { recursive: true });
 fs.mkdirSync(path.join(nodeDir, 'data'), { recursive: true });
 
-// 3) Pacote estático (upload direto / zip): index.html único offline
+// 3) Pacote estático (upload direto / zip): index.html + card social do link
+const socialCard = p('assets/brand/social-card.jpg');
+if (!fs.existsSync(socialCard)) {
+  console.error('Card social ausente: assets/brand/social-card.jpg. Rode node scripts/make-social-card.mjs antes do deploy.');
+  process.exit(1);
+}
 fs.copyFileSync(builtHtml, path.join(staticDir, 'index.html'));
+fs.copyFileSync(socialCard, path.join(staticDir, 'social-card.jpg'));
 fs.writeFileSync(path.join(staticDir, '.nojekyll'), '');
 fs.writeFileSync(path.join(staticDir, 'robots.txt'), 'User-agent: *\nAllow: /\n');
 fs.writeFileSync(path.join(staticDir, 'README-DEPLOY.txt'), [
-  'KRATEUS FIT v21 — pacote estático',
+  'KRATEUS FIT v21 - pacote estático',
   '',
-  'Envie TODO o conteúdo desta pasta (index.html, .nojekyll, robots.txt) para a raiz pública do host.',
+  'Envie TODO o conteúdo desta pasta (index.html, social-card.jpg, .nojekyll, robots.txt) para a raiz pública do host.',
   'Funciona em qualquer hospedagem estática: Netlify Drop, Cloudflare Pages, Vercel, GitHub Pages, Hostinger (public_html), etc.',
   'O index.html é um arquivo único offline com mídias embutidas (~78 MB).',
   'Sem servidor Node, o app funciona com conta local, professor, perfis, títulos, Estrada de Conquistas e IMC;',
@@ -51,6 +57,7 @@ fs.copyFileSync(builtHtml, p('dist/index.html'));
 
 // 4) Pacote Node (app + API /api/health, /api/register, /api/login, /api/sync, /api/ranking)
 fs.copyFileSync(builtHtml, path.join(nodeDir, 'dist/KRATEUS-FIT-v21.html'));
+fs.copyFileSync(socialCard, path.join(nodeDir, 'dist/social-card.jpg'));
 fs.copyFileSync(p('scripts/rank-server.mjs'), path.join(nodeDir, 'scripts/rank-server.mjs'));
 fs.copyFileSync(p('src/v21/titles.js'), path.join(nodeDir, 'src/v21/titles.js'));
 fs.writeFileSync(path.join(nodeDir, 'package.json'), JSON.stringify({
@@ -67,6 +74,7 @@ fs.writeFileSync(path.join(nodeDir, 'Dockerfile'), [
   'COPY scripts/rank-server.mjs ./scripts/rank-server.mjs',
   'COPY src/v21/titles.js ./src/v21/titles.js',
   'COPY dist/KRATEUS-FIT-v21.html ./dist/KRATEUS-FIT-v21.html',
+  'COPY dist/social-card.jpg ./dist/social-card.jpg',
   'RUN mkdir -p /app/data /data && chown -R node:node /app /data',
   'USER node',
   'EXPOSE 8770',

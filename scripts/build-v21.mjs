@@ -31,6 +31,15 @@ const libraryJs = read('src/v21/library.js');
 const titlesJs = read('src/v21/titles.js');
 const appCss = read('src/v21/app.css');
 const anatomyRuntime = read('src/v21/anatomy-runtime.js');
+// Arte de fundo da entrada (gerada no ChatGPT; embutida para manter o HTML único offline).
+const heroPath = p('assets/brand/hero-entry.webp');
+if (!fs.existsSync(heroPath)) { console.error('ABORTADO: arte de entrada ausente em assets/brand/hero-entry.webp.'); process.exit(1); }
+const heroBytes = fs.readFileSync(heroPath);
+if (heroBytes.length < 1000 || heroBytes.subarray(0, 4).toString('ascii') !== 'RIFF' || heroBytes.subarray(8, 12).toString('ascii') !== 'WEBP') {
+  console.error('ABORTADO: assets/brand/hero-entry.webp inválido.'); process.exit(1);
+}
+const appCssOut = appCss.replace('__HERO_URI__', () => 'data:image/webp;base64,' + heroBytes.toString('base64'));
+if (appCssOut.includes('__HERO_URI__')) { console.error('ABORTADO: placeholder da arte de entrada não substituído.'); process.exit(1); }
 
 // --- CSS base da v20 (identidade visual e anatomia) ---
 const v20Css = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map(m => m[1]).join('\n');
@@ -156,10 +165,10 @@ for (const [name, code] of scriptsOut) {
   try { new vm.Script(code, { filename: `v21-${name}.js` }); }
   catch (err) { console.error(`ABORTADO: erro de sintaxe em ${name}: ${err.message}`); process.exit(1); }
 }
-if (appCss.includes('</style')) { console.error('ABORTADO: CSS contém </style>'); process.exit(1); }
+if (appCssOut.includes('</style')) { console.error('ABORTADO: CSS contém </style>'); process.exit(1); }
 let output = template
   .replace('/*__V20_CSS__*/', () => v20Css)
-  .replace('/*__APP_CSS__*/', () => appCss)
+  .replace('/*__APP_CSS__*/', () => appCssOut)
   .replace('/*__DATA__*/', () => dataJs)
   .replace('/*__ENGINE__*/', () => engineJs)
   .replace('/*__ANATOMY__*/', () => anatomy)
@@ -180,6 +189,7 @@ const report = {
   internetGifCount, overriddenApprovedCount, internetGifMissing, totalGifExercises: Object.keys(MEDIA_GIFS).length,
   anatomyPrefixChars: splitAt, anatomyRuntimeChars: anatomyRuntime.length,
   appChars: appJs.length, engineChars: engineJs.length, libraryChars: libraryJs.length, titlesChars: titlesJs.length,
+  heroBytes: heroBytes.length, heroSha256: sha256(heroBytes),
   note: 'Build local. Contém mídia embutida aprovada e deve permanecer fora do Git.',
 };
 fs.writeFileSync(p('reports/build-v21.json'), JSON.stringify(report, null, 2));

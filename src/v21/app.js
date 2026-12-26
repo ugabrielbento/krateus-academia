@@ -1931,6 +1931,14 @@
     $('#signupForm').addEventListener('submit', handleSignup);
     $('#showSignupBtn').onclick = () => { if (state.auth.account) return; ui.authMode = 'signup'; renderAuth(); syncVisible(); $('#signupName')?.focus(); };
     $('#showLoginBtn').onclick = () => { ui.authMode = 'login'; renderAuth(); syncVisible(); $('#loginId')?.focus(); };
+    const heroStart = $('#heroStartBtn');
+    if (heroStart) heroStart.onclick = () => {
+      const hasAccount = Boolean(state.auth.account);
+      if (!hasAccount && ui.authMode !== 'signup') { ui.authMode = 'signup'; renderAuth(); syncVisible(); }
+      const target = hasAccount ? $('#loginId') : $('#signupName');
+      $('.gate-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target?.focus({ preventScroll: true });
+    };
     for (const btn of $$('.toggle-pass')) btn.onclick = () => togglePassword(btn);
     $('#onboardingForm').addEventListener('submit', handleOnboarding);
     $('#onboardingForm').addEventListener('change', e => { if (e.target.name === 'onboardGender') syncOnboardingGoalVisibility(); });
@@ -2026,6 +2034,17 @@
     bindRestDialog();
   }
 
+  function dismissSplash() {
+    const splash = $('#splash'); if (!splash) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const minShow = reduce ? 0 : 650;
+    const leave = () => setTimeout(() => {
+      splash.classList.add('is-leaving');
+      setTimeout(() => { splash.hidden = true; }, reduce ? 0 : 520);
+    }, Math.max(0, minShow - performance.now()));
+    if (document.readyState === 'complete') leave(); else window.addEventListener('load', leave, { once: true });
+  }
+
   function init() {
     // Recalcula o dia local a cada carregamento; dados antigos são migrados no loadState().
     today = todayStr();
@@ -2034,6 +2053,7 @@
     if (state.auth.signedIn && state.auth.onboarded) ensureCycles(today);
     bindStatic();
     render();
+    dismissSplash();
     window.KrateusApp = { getState: () => state, engine, today: () => todayStr(), ui };
   }
   init();

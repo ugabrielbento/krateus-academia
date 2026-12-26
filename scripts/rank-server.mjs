@@ -277,6 +277,12 @@ export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath 
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
         return fs.createReadStream(file).pipe(res);
       }
+      if (req.method === 'GET' && (url.pathname === '/social-card.jpg' || url.pathname === '/og-image.jpg')) {
+        const file = [path.join(root, 'dist/social-card.jpg'), path.join(root, 'assets/brand/social-card.jpg')].find(f => fs.existsSync(f));
+        if (!file) return send(res, 404, { error: 'Card social ausente. Rode node scripts/make-social-card.mjs.' });
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+        return fs.createReadStream(file).pipe(res);
+      }
       return send(res, 404, { error: 'Não encontrado.' });
     } catch (err) {
       if (err?.status) return send(res, err.status, { error: err.message });

@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## [Entrada KRATEUS FIT, tela de carregamento e card do link] — 2026-12-26
+
+### Adicionado
+
+- Tela de carregamento `#splash` (logo KRATEUS FIT, anel, barra e grade em animação) exibida durante o carregamento real do HTML único; sai com fade, respeita `prefers-reduced-motion` e tem fallback CSS caso o JS demore.
+- Nova arte de entrada em `assets/brand/hero-entry.webp` (atleta **mulher**, 1600×900, gerada no ChatGPT e embutida no build) e card social `assets/brand/social-card.jpg` (1200×630) gerado por `scripts/make-social-card.mjs`; metatags `og:*`/`twitter:*` no HTML e rota `/social-card.jpg` no `rank-server`.
+- `scripts/make-social-card.mjs` e script npm `social:card`.
+
+### Alterado
+
+- A entrada principal perdeu o subtítulo “KRATEUS ACADEMIA”, o headline “SEU TREINO. SUA EVOLUÇÃO.”, o parágrafo, os chips de recursos e os números de destaque; ficaram apenas a marca **KRATEUS FIT**, o selo “PERSONAL TRAINING GRÁTIS”, a atleta e o CTA **COMEÇAR AGORA** (abre o cadastro e foca o nome quando não há conta; com conta existente foca o login).
+- Layout da entrada reorganizado em duas colunas no desktop (marca/CTA à esquerda, painel de login à direita, atleta visível sem ficar atrás do card) e empilhado no mobile/tablet, sem overflow horizontal em 390×844.
+- Título da página atualizado para **KRATEUS FIT — Personal Training Grátis**; `scripts/build-v21.mjs` valida e embute `hero-entry.webp` no CSS; `scripts/prepare-deploy.mjs` exige e copia `social-card.jpg` para os pacotes estático e Node.
+- Teste E2E da entrada adicionado (tela de carregamento, remoção de Crateús Academia, textos removidos, CTA e mobile); suíte E2E passou a **24/24**.
+
 ## [Renomeação e publicação pública] — 2026-12-26
 
 ### Alterado

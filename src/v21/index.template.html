@@ -4,54 +4,87 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#02091a">
-<title>KRATEUS FIT • Versão 21 – Hipertrofia</title>
+<title>KRATEUS FIT — Personal Training Grátis</title>
+<meta name="description" content="KRATEUS FIT — seu personal training grátis: treino personalizado, 743 exercícios com execução em GIF, professor(a), anatomia 3D, IMC e evolução por XP. 100% offline.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="KRATEUS FIT">
+<meta property="og:title" content="KRATEUS FIT — Seu Personal Training Grátis">
+<meta property="og:description" content="Treino personalizado, 743 exercícios, professor(a), anatomia 3D, IMC e XP. Grátis e offline no seu navegador.">
+<meta property="og:image" content="/social-card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="KRATEUS FIT — Seu Personal Training Grátis">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="KRATEUS FIT — Seu Personal Training Grátis">
+<meta name="twitter:description" content="Treino personalizado, 743 exercícios, professor(a), anatomia 3D, IMC e XP. Grátis e offline.">
+<meta name="twitter:image" content="/social-card.jpg">
+<meta name="twitter:image:alt" content="KRATEUS FIT — Seu Personal Training Grátis">
 <style>/*__V20_CSS__*/</style>
 <style>/*__APP_CSS__*/</style>
 </head>
 <body>
-<section id="authView" class="view gate-view" hidden aria-label="Entrar ou criar conta">
-  <div class="auth-card card">
-    <div class="auth-brand">KRATEUS <i>FIT</i><small>KRATEUS ACADEMIA</small></div>
-    <h1 id="authTitle">Entrar na sua conta</h1>
-    <p id="authLead" class="gate-lead"></p>
-    <form id="loginForm" class="auth-form" novalidate hidden>
-      <label for="loginId">CPF, usuário ou e-mail</label>
-      <input id="loginId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Ex.: 123.456.789-00, usuario ou nome@email.com">
-      <label for="loginPass">Senha</label>
-      <div class="password-field">
-        <input id="loginPass" type="password" autocomplete="current-password" placeholder="Sua senha">
-        <button type="button" class="toggle-pass" data-toggle-pass="loginPass" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
-      </div>
-      <small id="loginAccountHint" class="plan-help"></small>
-      <p id="loginError" class="form-error" role="alert"></p>
-      <button type="submit" class="primary">Entrar</button>
-    </form>
-    <form id="signupForm" class="auth-form" novalidate hidden>
-      <label for="signupName">Nome</label>
-      <input id="signupName" type="text" autocomplete="given-name" maxlength="40" placeholder="Como você quer aparecer no perfil">
-      <label for="signupSurname">Sobrenome</label>
-      <input id="signupSurname" type="text" autocomplete="family-name" maxlength="40" placeholder="Seu sobrenome">
-      <label for="signupId">CPF, usuário ou e-mail</label>
-      <input id="signupId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Ex.: 123.456.789-00, usuario ou nome@email.com">
-      <label for="signupPass">Senha (mínimo 6 caracteres)</label>
-      <div class="password-field">
-        <input id="signupPass" type="password" autocomplete="new-password" placeholder="Crie uma senha">
-        <button type="button" class="toggle-pass" data-toggle-pass="signupPass" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
-      </div>
-      <label for="signupPass2">Confirmar senha</label>
-      <div class="password-field">
-        <input id="signupPass2" type="password" autocomplete="new-password" placeholder="Repita a senha">
-        <button type="button" class="toggle-pass" data-toggle-pass="signupPass2" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
-      </div>
-      <p id="signupError" class="form-error" role="alert"></p>
-      <button type="submit" class="primary">Criar conta e continuar</button>
-    </form>
-    <div class="auth-switch" aria-live="polite">
-      <button type="button" id="showSignupBtn" class="link-btn" hidden>Ainda não tem conta? <b>Criar conta</b></button>
-      <button type="button" id="showLoginBtn" class="link-btn" hidden>Já tenho conta? <b>Entrar</b></button>
+<div id="splash" role="status" aria-label="Carregando KRATEUS FIT">
+  <div class="splash-grid" aria-hidden="true"></div>
+  <div class="splash-orbs" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="splash-content">
+    <div class="splash-kicker">PERSONAL TRAINING GRÁTIS · 100% OFFLINE</div>
+    <div class="splash-logo">KRATEUS <i>FIT</i></div>
+    <div class="splash-ring" aria-hidden="true"><span>K</span></div>
+    <div class="splash-bar" aria-hidden="true"><i></i></div>
+    <p class="splash-line">Preparando seu treino, biblioteca e professor…</p>
+  </div>
+</div>
+
+<section id="authView" class="view gate-view gate-landing" hidden aria-label="Entrar ou criar conta">
+  <div class="gate-shell">
+    <div class="gate-hero">
+      <div class="gate-eyebrow"><i></i>PERSONAL TRAINING GRÁTIS</div>
+      <div class="gate-logo">KRATEUS <i>FIT</i></div>
+      <button type="button" class="gate-cta" id="heroStartBtn">COMEÇAR AGORA <span aria-hidden="true">→</span></button>
     </div>
-    <p class="auth-note">Conta local e offline neste dispositivo: os dados ficam salvos somente neste navegador. A senha é guardada como hash.</p>
-    <div id="authTeachers" class="teachers-block" hidden></div>
+    <div class="auth-card card gate-card">
+      <div class="auth-brand">KRATEUS <i>FIT</i></div>
+      <h1 id="authTitle">Entrar na sua conta</h1>
+      <p id="authLead" class="gate-lead"></p>
+      <form id="loginForm" class="auth-form" novalidate hidden>
+        <label for="loginId">CPF, usuário ou e-mail</label>
+        <input id="loginId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Ex.: 123.456.789-00, usuario ou nome@email.com">
+        <label for="loginPass">Senha</label>
+        <div class="password-field">
+          <input id="loginPass" type="password" autocomplete="current-password" placeholder="Sua senha">
+          <button type="button" class="toggle-pass" data-toggle-pass="loginPass" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
+        </div>
+        <small id="loginAccountHint" class="plan-help"></small>
+        <p id="loginError" class="form-error" role="alert"></p>
+        <button type="submit" class="primary">Entrar</button>
+      </form>
+      <form id="signupForm" class="auth-form" novalidate hidden>
+        <label for="signupName">Nome</label>
+        <input id="signupName" type="text" autocomplete="given-name" maxlength="40" placeholder="Como você quer aparecer no perfil">
+        <label for="signupSurname">Sobrenome</label>
+        <input id="signupSurname" type="text" autocomplete="family-name" maxlength="40" placeholder="Seu sobrenome">
+        <label for="signupId">CPF, usuário ou e-mail</label>
+        <input id="signupId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Ex.: 123.456.789-00, usuario ou nome@email.com">
+        <label for="signupPass">Senha (mínimo 6 caracteres)</label>
+        <div class="password-field">
+          <input id="signupPass" type="password" autocomplete="new-password" placeholder="Crie uma senha">
+          <button type="button" class="toggle-pass" data-toggle-pass="signupPass" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
+        </div>
+        <label for="signupPass2">Confirmar senha</label>
+        <div class="password-field">
+          <input id="signupPass2" type="password" autocomplete="new-password" placeholder="Repita a senha">
+          <button type="button" class="toggle-pass" data-toggle-pass="signupPass2" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
+        </div>
+        <p id="signupError" class="form-error" role="alert"></p>
+        <button type="submit" class="primary">Criar conta e continuar</button>
+      </form>
+      <div class="auth-switch" aria-live="polite">
+        <button type="button" id="showSignupBtn" class="link-btn" hidden>Ainda não tem conta? <b>Criar conta</b></button>
+        <button type="button" id="showLoginBtn" class="link-btn" hidden>Já tenho conta? <b>Entrar</b></button>
+      </div>
+      <p class="auth-note">Conta local e offline neste dispositivo: os dados ficam salvos somente neste navegador. A senha é guardada como hash.</p>
+      <div id="authTeachers" class="teachers-block" hidden></div>
+    </div>
   </div>
 </section>
 

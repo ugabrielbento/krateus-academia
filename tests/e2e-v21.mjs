@@ -271,7 +271,7 @@ await test('home: calendário é a tela inicial, sem boas-vindas, dia atual dest
   assert.equal(await page.locator('#choose').count(), 0);
   assert.equal(await page.locator('#homeView').isVisible(), true);
   assert.equal(await page.locator('#executionView').isHidden(), true);
-  assert.match(await page.title(), /Versão 21/);
+  assert.match(await page.title(), /KRATEUS FIT — Personal Training Grátis/);
   assert.equal(await page.locator('#dayDetails h2').innerText(), 'Quadríceps e panturrilhas');
   assert.equal(await page.locator('#dayDetails em').innerText(), 'QUARTA-FEIRA, 9 DE DEZEMBRO DE 2026');
   assert.match(await page.locator('#dayDetails').innerText(), /6 exercícios · 18 séries/);
@@ -1196,6 +1196,42 @@ await test('professor: painel do professor com papel definido pelo admin, alunos
   assert.equal(await page.locator('#teacherName').innerText(), 'Carlos Mendes');
   assert.deepEqual(errors, []);
   await finish(ctx);
+});
+
+await test('entrada: tela de carregamento, marca KRATEUS FIT sem Crateús Academia, hero forte e CTA de cadastro', async () => {
+  const ctx = await openApp({ fresh: true });
+  const { page, errors } = ctx;
+  const html = await page.content();
+  assert.ok(!/Crate[uú]s Academia|KRATEUS ACADEMIA/i.test(html), 'nenhuma menção a Crateús Academia/KRATEUS ACADEMIA no HTML');
+  assert.equal(await page.locator('#splash').count(), 1, 'tela de carregamento presente');
+  assert.match(await page.locator('#splash').getAttribute('aria-label'), /Carregando KRATEUS FIT/);
+  await page.locator('#splash').waitFor({ state: 'hidden', timeout: 6000 });
+  assert.equal(await page.locator('#authView').isVisible(), true, 'entrada visível após carregamento');
+  assert.equal(await page.locator('#heroStartBtn').isVisible(), true, 'CTA principal visível');
+  const authText = await page.locator('#authView').innerText();
+  assert.match(authText, /KRATEUS FIT/i);
+  const heroText = await page.locator('.gate-hero').innerText();
+  assert.match(heroText, /KRATEUS FIT/i);
+  assert.match(heroText, /PERSONAL TRAINING GRÁTIS/i);
+  assert.match(heroText, /COMEÇAR AGORA/);
+  assert.ok(!/SEU TREINO|EVOLUÇÃO|743 exercícios|Professor\(a\)|Anatomia 3D|treinos por semana|desculpas/i.test(heroText), 'hero sem textos, números ou badges removidos');
+  assert.ok(!/Crate[uú]s Academia|KRATEUS ACADEMIA/i.test(authText), 'entrada sem marca antiga');
+  // CTA leva para criar conta quando ainda não há conta local
+  await page.locator('#heroStartBtn').click(); await page.waitForTimeout(180);
+  assert.equal(await page.locator('#signupForm').isVisible(), true, 'CTA abre o cadastro');
+  assert.equal(await page.locator('#loginForm').isHidden(), true);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), 'signupName', 'CTA foca o primeiro campo do cadastro');
+  assert.deepEqual(errors, []);
+  await finish(ctx);
+
+  const mctx = await openApp({ fresh: true, viewport: { width: 390, height: 844 } });
+  const mp = mctx.page;
+  await mp.locator('#splash').waitFor({ state: 'hidden', timeout: 6000 });
+  assert.equal(await mp.locator('.gate-hero').isVisible(), true, 'hero visível no mobile');
+  assert.equal(await mp.locator('#heroStartBtn').isVisible(), true, 'CTA visível no mobile');
+  assert.ok(await mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) <= 1, 'entrada mobile sem overflow horizontal');
+  assert.deepEqual(mctx.errors, []);
+  await finish(mctx);
 });
 
 await browser.close();

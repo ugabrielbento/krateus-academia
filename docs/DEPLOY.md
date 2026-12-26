@@ -11,7 +11,7 @@ Isso gera a pasta `deploy/` (fora do Git) com **dois pacotes prontos**:
 
 | Pacote | Pasta | Para onde enviar | O que funciona |
 |---|---|---|---|
-| **Estático** | `deploy/static/index.html` + `.nojekyll` + `robots.txt` | Qualquer hospedagem estática (Hostinger `public_html`, Netlify Drop, Cloudflare Pages, Vercel, GitHub Pages) | App completo offline: conta local, onboarding, calendário, treino, biblioteca, IMC, professor(a), alunos locais, preview de GIF, títulos, Estrada de Conquistas. Ranking online fica indisponível (modo offline). |
+| **Estático** | `deploy/static/index.html` + `social-card.jpg` + `.nojekyll` + `robots.txt` | Qualquer hospedagem estática (Hostinger `public_html`, Netlify Drop, Cloudflare Pages, Vercel, GitHub Pages) | App completo offline: conta local, onboarding, calendário, treino, biblioteca, IMC, professor(a), alunos locais, preview de GIF, títulos, Estrada de Conquistas. Ranking online fica indisponível (modo offline). O `social-card.jpg` é o card 1200×630 exibido quando o link é compartilhado. |
 | **Node/Docker** | `deploy/node/` | Render, Railway, Fly.io, VPS ou host com Node 22.5+ / Docker | Tudo do estático **+ API** `/api/health`, `/api/register`, `/api/login`, `/api/sync`, `/api/ranking` (perfil/ranking online por CPF). |
 
 No Windows, o comando também gera `deploy/KRATEUS-FIT-static.zip` e `deploy/KRATEUS-FIT-node.zip` para upload direto em painéis que pedem arquivo zip.
@@ -22,6 +22,7 @@ No Windows, o comando também gera `deploy/KRATEUS-FIT-static.zip` e `deploy/KRA
 2. Envie o conteúdo de `deploy/static/` (ou o zip `deploy/KRATEUS-FIT-static.zip`) para a raiz pública do host: `public_html`, `www`, ou upload do zip no Netlify Drop/Cloudflare Pages.
 3. Abra o domínio. O `index.html` é o app completo, arquivo único offline (~78 MB), sem dependências externas.
 4. O ranking online avisa que está indisponível; perfil, títulos, professor e treinos continuam locais no navegador.
+5. O pacote leva `social-card.jpg` (1200×630) para o card do link; as metatags apontam para `/social-card.jpg` na raiz do domínio e, no pacote Node, `GET /social-card.jpg` serve a imagem. Ao publicar em subpasta ou com domínio próprio, troque `og:image`/`twitter:image` para a URL absoluta final (ex.: `https://seudominio.com/social-card.jpg`) para o WhatsApp/X/Facebook buscarem o card.
 
 ## Opção 2 — Node/Docker (app + API de perfil/ranking)
 
