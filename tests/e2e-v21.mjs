@@ -67,7 +67,8 @@ async function skipRestIfOpen(page) {
   return false;
 }
 async function submitSet(page, load = '20', reps = '8') {
-  await page.locator('#load').fill(String(load)); await page.locator('#reps').fill(String(reps));
+  await page.locator('#load').fill(String(load));
+  await jsClick(page.locator(`#repsGrid [data-reps="${reps}"]`));
   await jsClick(page.locator('#completeSetBtn')); await page.waitForTimeout(60);
 }
 async function completeSession(page, { load = '20', reps = '8' } = {}) {
@@ -289,7 +290,7 @@ await test('treino: iniciar, série decimal, descanso, edição sem duplicar, re
   // +15 s e fechar descanso
   await jsClick(page.locator('#restPlus')); assert.notEqual(await page.locator('#restOutput').innerText(), initialClock);
   await jsClick(page.locator('#restSkip')); await page.waitForTimeout(80);
-  assert.equal(await isRestOpen(page), false); assert.equal(await page.locator('#load').inputValue(), '', 'carga não é preenchida automaticamente');
+  assert.equal(await isRestOpen(page), false); assert.equal(await page.locator('#load').inputValue(), '40,5', 'última carga já fica indicada');
   assert.match(await page.locator('#loadHint').innerText(), /Última carga: 40,5 kg/);
   assert.equal(await page.locator('#setIndicators .set-chip').nth(0).innerText(), 'Série 1\n✓ 40,5 kg · 8 rep.');
   // corrigir série registrada
@@ -321,6 +322,9 @@ await test('treino: iniciar, série decimal, descanso, edição sem duplicar, re
   await page.locator('#execBack').click(); await page.waitForTimeout(200);
   assert.equal(await page.locator('#activeBanner').isVisible(), true);
   assert.match(await page.locator('#activeBanner').innerText(), /3 de 18 séries/);
+  assert.equal(await page.locator('#activeBanner [data-action="continue-session"]').count(), 1, 'aviso superior mantém o botão Continuar treino');
+  assert.equal(await page.locator('#dayDetails [data-action="continue-session"]').count(), 0, 'card do dia não duplica o botão Continuar treino');
+  assert.match(await page.locator('#dayDetails').innerText(), /Use “Continuar treino” no aviso acima/);
   let days = await calendarMap(page); assert.match(days['2026-12-09'], /\bst-running\b/);
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 }); await page.waitForTimeout(450);
   assert.equal(await page.locator('#activeBanner').isVisible(), true, 'sessão interrompida persiste após recarregar');
@@ -600,7 +604,7 @@ await test('progressão: sugestão baseada no último treino, não altera carga 
   await page.locator('#dayDetails [data-action="start-session"]').click(); await page.waitForTimeout(350);
   assert.equal(await page.locator('#nameEx').innerText(), 'Prensa de pernas (leg press)');
   assert.match(await page.locator('#loadHint').innerText(), /Última carga: 40 kg/);
-  assert.equal(await page.locator('#load').inputValue(), '', 'sugestão não é aplicada automaticamente');
+  assert.equal(await page.locator('#load').inputValue(), '40', 'sugestão não é aplicada automaticamente; última carga indicada');
   assert.equal(await page.locator('#suggestion').isVisible(), true);
   assert.match(await page.locator('#suggestion').innerText(), /42 kg/);
   assert.match(await page.locator('#suggestion').innerText(), /40 → 42 kg/);
@@ -612,6 +616,87 @@ await test('progressão: sugestão baseada no último treino, não altera carga 
   await submitSet(page, '42', '8'); await skipRestIfOpen(page);
   st = await stateOf(page);
   assert.equal(st.lastLoads.Leg_Press, 42);
+  await finish(ctx);
+});
+
+// 6b — Entrada prática de carga/repetições e histórico
+await test('carga e repetições: chips de carga, grade 1–30, histórico pré-indicado e persistência', async () => {
+  const ctx = await openApp({ time: T(2026, 12, 9) });
+  const { page, errors } = ctx;
+  await page.locator('#dayDetails [data-action="start-session"]').click(); await page.waitForTimeout(400);
+  assert.equal(await page.locator('#load').inputValue(), '', 'sem histórico começa vazio');
+  assert.equal(await page.locator('#repsGrid .rep-btn').count(), 30, 'botões de repetição de 1 a 30');
+  assert.equal(await page.locator('#reps').inputValue(), '', 'repetição sem seleção inicial');
+  const chipsText = await page.locator('#loadChips').innerText();
+  for (const n of ['1 kg', '10 kg', '15 kg', '100 kg']) assert.ok(chipsText.includes(n), `chip de carga ${n}`);
+  await jsClick(page.locator('#loadChips [data-load-value="15"]'));
+  assert.equal(await page.locator('#load').inputValue(), '15');
+  assert.ok(await page.locator('#loadChips [data-load-value="15"]').evaluate(el => el.classList.contains('active')));
+  await jsClick(page.locator('#repsGrid [data-reps="10"]'));
+  assert.equal(await page.locator('#reps').inputValue(), '10');
+  assert.equal(await page.locator('#repsGrid [data-reps="10"]').getAttribute('aria-pressed'), 'true');
+  await jsClick(page.locator('#completeSetBtn')); await page.waitForTimeout(60);
+  let st = await stateOf(page);
+  assert.equal(st.lastLoads.Leg_Press, 15); assert.equal(st.lastReps.Leg_Press, 10);
+  await skipRestIfOpen(page);
+  assert.equal(await page.locator('#load').inputValue(), '15', 'carga da série anterior pré-indicada');
+  assert.equal(await page.locator('#reps').inputValue(), '10', 'repetição da série anterior pré-selecionada');
+  assert.equal(await page.locator('#repsGrid [data-reps="10"]').getAttribute('aria-pressed'), 'true');
+  // digitar carga quebrada continua funcionando; próxima repetição atualiza o histórico
+  await page.locator('#load').fill('20,5');
+  await jsClick(page.locator('#repsGrid [data-reps="12"]'));
+  await jsClick(page.locator('#completeSetBtn')); await page.waitForTimeout(60);
+  st = await stateOf(page);
+  assert.equal(st.lastLoads.Leg_Press, 20.5); assert.equal(st.lastReps.Leg_Press, 12);
+  await skipRestIfOpen(page);
+  // recarregar no meio da sessão mantém histórico e pré-seleção
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 }); await page.waitForTimeout(400);
+  await page.locator('#activeBanner [data-action="continue-session"]').click(); await page.waitForTimeout(350);
+  st = await stateOf(page);
+  assert.equal(st.lastReps.Leg_Press, 12);
+  assert.equal(await page.locator('#load').inputValue(), '20,5');
+  assert.equal(await page.locator('#reps').inputValue(), '12');
+  assert.equal(await page.locator('#repsGrid [data-reps="12"]').getAttribute('aria-pressed'), 'true');
+  // corrigir série concluída mostra os valores salvos daquela série
+  await page.locator('#setIndicators .set-chip').nth(1).click(); await page.waitForTimeout(60);
+  assert.equal(await page.locator('#load').inputValue(), '20,5');
+  assert.equal(await page.locator('#reps').inputValue(), '12');
+  assert.equal(await page.locator('#repsGrid [data-reps="12"]').getAttribute('aria-pressed'), 'true');
+  await jsClick(page.locator('#repsGrid [data-reps="15"]'));
+  await jsClick(page.locator('#completeSetBtn')); await page.waitForTimeout(60);
+  st = await stateOf(page);
+  assert.equal(st.lastReps.Leg_Press, 15, 'correção também atualiza histórico');
+  assert.equal(st.sessions.find(s => s.status === 'in_progress').exercises[0].setRecords[1].reps, 15);
+  assert.deepEqual(errors, []);
+  await finish(ctx);
+});
+
+// 6c — Apagar histórico de treinos/cargas/repetições
+await test('progresso: apagar histórico pede confirmação, remove treinos/cargas/repetições/XP e persiste', async () => {
+  const seed = buildSeedState({ engine, ...CFG_M, programStart: '2026-12-02', completedDates: ['2026-12-02'], loadKg: 20 });
+  const ctx = await openApp({ time: T(2026, 12, 9), seed });
+  const { page, errors } = ctx;
+  await page.locator('#xpChip').click(); await page.waitForTimeout(100);
+  assert.equal(await page.locator('#progressDialog').evaluate(el => el.open), true);
+  assert.match(await page.locator('#progressContent').innerText(), /Histórico de treinos/);
+  await jsClick(page.locator('#clearHistoryBtn'));
+  assert.equal(await page.locator('#clearHistoryConfirm').isVisible(), true);
+  await jsClick(page.locator('#clearHistoryCancelBtn'));
+  assert.equal(await page.locator('#clearHistoryConfirm').isHidden(), true);
+  let st = await stateOf(page);
+  assert.equal(st.sessions.length, 1, 'cancelar mantém histórico');
+  await jsClick(page.locator('#clearHistoryBtn'));
+  await jsClick(page.locator('#clearHistoryConfirmBtn')); await page.waitForTimeout(150);
+  st = await stateOf(page);
+  assert.equal(st.sessions.length, 0); assert.equal(st.cycles.length, 0); assert.equal(st.programStart, null);
+  assert.equal(st.xp, 0); assert.deepEqual(st.lastLoads, {}); assert.deepEqual(st.lastReps, {});
+  assert.deepEqual(st.legacyLog, []); assert.deepEqual(st.legacyMarks, {});
+  assert.equal(st.auth?.signedIn, true, 'conta local preservada');
+  assert.equal(await page.locator('#progressDialog').evaluate(el => el.open), false);
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 }); await page.waitForTimeout(400);
+  st = await stateOf(page);
+  assert.equal(st.sessions.length, 0); assert.equal(st.xp, 0);
+  assert.deepEqual(errors, []);
   await finish(ctx);
 });
 
@@ -648,6 +733,17 @@ await test('IMC, biblioteca 743 sem 3D e gamificação com mascote apenas no mod
   await page.waitForFunction(() => { const img = document.querySelector('#listLib .gifpic'); return img && img.complete && img.naturalWidth === 180 && img.naturalHeight === 180; });
   const internetCardText = await page.locator('#listLib details').first().textContent();
   assert.doesNotMatch(internetCardText, /Demonstração 2D|Animação 2D|revisão técnica pendente/i);
+  // Kettlebells: os 3 GIFs 2D (ExerciseGIF animado 480×480 e PasteLift em 2 quadros 352×352); nenhum vídeo 3D do brickgym
+  for (const [kbName, kbSize] of [['Giro ao redor da cabeça com peso russo', 480], ['Giro e extensão com peso russo', 352], ['Tríceps acima da cabeça com peso russo', 352]]) {
+    await page.locator('#query').fill(kbName);
+    const kbIdx = await page.evaluate(n => [...document.querySelectorAll('#listLib details')].findIndex(d => d.querySelector('summary')?.firstChild?.textContent === n), kbName);
+    assert.ok(kbIdx >= 0, `biblioteca contém ${kbName}`);
+    const kbCard = page.locator('#listLib details').nth(kbIdx);
+    await kbCard.locator('summary').click(); await kbCard.locator('.gifpic').waitFor();
+    await page.waitForFunction(({ idx, size }) => { const img = document.querySelectorAll('#listLib details')[idx]?.querySelector('.gifpic'); return img && img.complete && img.naturalWidth === size && img.naturalHeight === size && /^data:image\/gif;base64,/.test(img.src); }, { idx: kbIdx, size: kbSize }, { timeout: 5000 });
+    assert.equal(await kbCard.locator('.gifpic').getAttribute('alt'), kbName);
+    assert.doesNotMatch(await kbCard.innerText(), /brickgym|vídeo 3D|3D/i, `${kbName} não pode exibir mídia 3D`);
+  }
   await page.locator('#resetLib').click(); assert.equal(await page.locator('#total').innerText(), '743 de 743');
   await page.locator('#filters select[aria-label="Músculo"]').selectOption('Bíceps');
   const nBiceps = Number((await page.locator('#total').innerText()).split(' ')[0]); assert.ok(nBiceps > 0 && nBiceps < 743);

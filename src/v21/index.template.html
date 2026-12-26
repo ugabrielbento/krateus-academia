@@ -160,9 +160,18 @@
         <div id="editNotice" class="edit-notice" hidden>Corrigindo <b id="editSetLabel"></b> <button id="cancelEdit" type="button">Cancelar</button></div>
         <p id="exerciseDoneNote" hidden>Exercício concluído. Toque em uma série concluída para corrigir a carga ou as repetições, ou avance para o próximo exercício.</p>
         <form id="setForm" novalidate>
-          <div class="input-grid">
-            <label for="load">Carga (kg)<input id="load" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 20"><small id="loadHint" class="field-hint"></small></label>
-            <label for="reps">Repetições<input id="reps" type="number" inputmode="numeric" min="1" step="1" placeholder="Ex.: 10"></label>
+          <div class="set-fields">
+            <div class="load-picker">
+              <label for="load">Carga (kg)</label>
+              <input id="load" type="text" inputmode="decimal" autocomplete="off" placeholder="Ex.: 20">
+              <div id="loadChips" class="load-chips" role="group" aria-label="Cargas rápidas"></div>
+              <small id="loadHint" class="field-hint"></small>
+            </div>
+            <div class="reps-picker">
+              <label for="reps">Repetições</label>
+              <input id="reps" type="hidden" value="">
+              <div id="repsGrid" class="reps-grid" role="group" aria-label="Repetições de 1 a 30"></div>
+            </div>
           </div>
           <div id="suggestion" class="suggestion" hidden></div>
           <p id="setError" class="form-error" role="alert"></p>
@@ -287,7 +296,7 @@
   <p>Alertas indicam dados ausentes, imagens repetidas ou medidas a conferir. A revisão humana das instruções permanece pendente. Nenhum visualizador 3D é usado aqui; os GIFs de execução ficam em área separada.</p>
   <div id="listLib"></div>
   <div class="row"><button id="prevLib" type="button">Anterior</button><small id="pageLib"></small><button id="nextLib" type="button">Próxima</button></div>
-  <p><a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">Fonte e licença dos dados</a> · Textos traduzidos automaticamente com correções de termos, sujeitos a erros. GIFs da internet: © Gym visual — gymvisual.com (uso local acadêmico, sem redistribuição pública); nenhuma imagem genérica preenche lacunas.</p>
+  <p><a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">Fonte e licença dos dados</a> · Textos traduzidos automaticamente com correções de termos, sujeitos a erros. GIFs da internet: © Gym visual — gymvisual.com, © ExerciseGIF — exercisegif.com e © PasteLift — get.pastelift.com (uso local acadêmico, sem redistribuição pública); nenhuma imagem genérica preenche lacunas.</p>
 </dialog>
 
 <!-- Anatomia 3D interativa (preservada da v20; câmera corrigida no runtime) -->

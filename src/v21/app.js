@@ -79,7 +79,7 @@
     return {
       schema: SCHEMA, anatomyModel: 'male', trainingTemplate: 'male', level: 'intermediate', equipment: 'academy',
       limitations: [], lowerEmphasis: false, nextCycleSettings: null, programStart: null, cycles: [], sessions: [],
-      activeSessionId: null, xp: 0, lastLoads: {}, imc: [], sound: true, legacyLog: [], legacyMarks: {},
+      activeSessionId: null, xp: 0, lastLoads: {}, lastReps: {}, imc: [], sound: true, legacyLog: [], legacyMarks: {},
       restChoices: {}, auth: freshAuth(), profile: null,
     };
   }
@@ -99,6 +99,7 @@
       st.cycles = Array.isArray(st.cycles) ? st.cycles : [];
       st.sessions = Array.isArray(st.sessions) ? st.sessions : [];
       st.lastLoads = st.lastLoads && typeof st.lastLoads === 'object' ? st.lastLoads : {};
+      st.lastReps = st.lastReps && typeof st.lastReps === 'object' ? st.lastReps : {};
       st.imc = Array.isArray(st.imc) ? st.imc : [];
       st.legacyLog = Array.isArray(st.legacyLog) ? st.legacyLog : [];
       st.legacyMarks = st.legacyMarks && typeof st.legacyMarks === 'object' ? st.legacyMarks : {};
@@ -248,7 +249,8 @@
     state.auth.onboarded = true; state.auth.legacy = false;
     save();
     goToHomeAfterAuth();
-    showToast(`Plano montado: ${plan.rationale[0].replace(/^Perfil (mulher|homem): /, '').replace(/\.$/, '')}.`, 4200);
+    const structure = plan.template === 'female' ? '3 dias de glúteos e inferiores, 2 de superiores' : '3 dias de superiores, 2 de inferiores';
+    showToast(`Plano montado: ${structure}.`, 3600);
   }
 
   // ---------------- Ciclos e planos ----------------
@@ -425,6 +427,15 @@
     return null;
   }
   function lastLoadFor(exerciseId) { return Number.isFinite(state.lastLoads[exerciseId]) ? state.lastLoads[exerciseId] : null; }
+  function lastRepsFor(exerciseId, beforeDate) {
+    if (Number.isFinite(state.lastReps?.[exerciseId])) return state.lastReps[exerciseId];
+    const list = state.sessions.filter(s => s.status === 'completed' && s.date < (beforeDate || '9999-12-31')).sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
+    for (const s of list) {
+      const ex = s.exercises.find(e => e.exerciseId === exerciseId); if (!ex) continue;
+      for (const r of ex.setRecords.slice().reverse()) if (r.done && Number.isFinite(r.reps)) return r.reps;
+    }
+    return null;
+  }
 
   // ---------------- Anatomia (modelo visual derivado do perfil/cadastro) ----------------
   function anatomyExerciseFor(ex) {
@@ -532,8 +543,8 @@
           note = 'Treino concluído e registrado automaticamente no calendário.';
           if (session.date && date === today) note += ' Bom trabalho!';
         } else if (active && active.date === date) {
-          action = `<button type="button" class="primary" data-action="continue-session">Continuar treino</button>`;
-          note = `${countSets(active).done} de ${countSets(active).total} séries registradas. Você pode retomar de onde parou.`;
+          // O botão “Continuar treino” fica só no aviso superior (#activeBanner), sem duplicar no card do dia.
+          note = `${countSets(active).done} de ${countSets(active).total} séries registradas. Use “Continuar treino” no aviso acima para retomar de onde parou.`;
         } else if (active) {
           note = 'Há um treino em andamento. Continue-o pelo aviso acima antes de iniciar outro.';
         } else if (['open', 'planned'].includes(st)) {
@@ -693,9 +704,27 @@
       <p class="muted">Mascotes aparecem somente nesta área de gamificação. O modelo anatômico acompanha o perfil do seu cadastro e não muda sua ficha de treino.</p>
       <div class="badge-grid">${badges.map(b => `<div class="achievement ${b.ok ? 'unlocked' : 'locked'}"><b>${b.ok ? '✓' : '○'} ${esc(b.label)}</b><small>${esc(b.hint)}</small></div>`).join('')}</div>
       <h4>Histórico de treinos</h4><ul class="history-list">${historyHtml}</ul>${legacyHtml}
-      <h4>Últimas cargas registradas</h4>${loadsHtml}`;
+      <h4>Últimas cargas registradas</h4>${loadsHtml}
+      <section class="history-clear" aria-label="Apagar histórico">
+        <h4>Apagar histórico</h4>
+        <p class="muted">Remove treinos, cargas, repetições e XP deste dispositivo. Conta, IMC e ajustes do plano continuam.</p>
+        <button type="button" id="clearHistoryBtn" class="ghost compact">Apagar histórico</button>
+        <div id="clearHistoryConfirm" hidden>
+          <p><b>Tem certeza?</b> Essa ação não pode ser desfeita.</p>
+          <div class="row"><button type="button" id="clearHistoryCancelBtn" class="ghost compact">Cancelar</button><button type="button" id="clearHistoryConfirmBtn" class="ghost compact danger">Sim, apagar histórico</button></div>
+        </div>
+      </section>`;
   }
   function openProgress() { renderProgress(); $('#progressDialog').showModal(); }
+  function clearTrainingHistory() {
+    state.sessions = []; state.cycles = []; state.programStart = null; state.nextCycleSettings = null; state.activeSessionId = null;
+    state.xp = 0; state.lastLoads = {}; state.lastReps = {}; state.legacyLog = []; state.legacyMarks = {}; state.restChoices = {};
+    save();
+    ui.view = 'home'; ui.completedSessionId = null; ui.editingSet = null; ui.currentExIndex = 0; ui.selectedDate = todayStr(); ui.month = monthKeyOf(todayStr());
+    $('#progressDialog').close();
+    render();
+    showToast('Histórico de treinos apagado.');
+  }
 
   // ---------------- Plano (nível, equipamento, limitações, ênfase) ----------------
   function fillPlanForm() {
@@ -820,6 +849,8 @@
     const reps = Number(repsRaw); if (!Number.isInteger(reps) || reps < 1 || reps > 999) return { ok: false, error: 'Repetições inválidas. Use um inteiro entre 1 e 999.' };
     const newlyDone = !record.done;
     record.loadKg = loadKg; record.reps = reps; record.done = true;
+    state.lastReps = state.lastReps || {};
+    state.lastReps[ex.exerciseId] = reps;
     if (newlyDone) {
       record.completedAt = new Date().toISOString(); record.xpAwarded = true;
       session.xpAwardedSets = (session.xpAwardedSets || 0) + 1; state.xp = (state.xp || 0) + 10;
@@ -900,6 +931,40 @@
     const box = $('#demoBox'); if (box) box.innerHTML = demo.html;
     const note = $('#demoNote'); if (note) note.textContent = demo.note;
     syncAnatomyForCurrent();
+  }
+  const LOAD_PRESETS = [1, 5, 10, 15, 20, 30, 40, 50, 60, 80, 100];
+  function parseLoadInputValue() {
+    const raw = String($('#load')?.value ?? '').trim().replace(',', '.');
+    return raw !== '' && /^\d+(?:\.\d{1,2})?$/.test(raw) ? Number(raw) : null;
+  }
+  function syncLoadChips() {
+    const current = parseLoadInputValue();
+    $$('#loadChips .load-chip').forEach(btn => {
+      const active = current != null && Number(btn.dataset.loadValue) === current;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+  function renderLoadChips(lastLoad) {
+    const entries = [];
+    if (lastLoad != null) entries.push({ value: lastLoad, label: `Última · ${fmtKg(lastLoad)} kg` });
+    for (const v of LOAD_PRESETS) if (lastLoad == null || Math.abs(v - lastLoad) > 1e-9) entries.push({ value: v, label: `${v} kg` });
+    $('#loadChips').innerHTML = entries.map(e => `<button type="button" class="load-chip" data-load-value="${e.value}" aria-pressed="false">${esc(e.label)}</button>`).join('');
+    syncLoadChips();
+  }
+  function renderRepsGrid(selected) {
+    $('#repsGrid').innerHTML = Array.from({ length: 30 }, (_, i) => {
+      const n = i + 1, on = Number(selected) === n;
+      return `<button type="button" class="rep-btn${on ? ' active' : ''}" data-reps="${n}" aria-pressed="${on ? 'true' : 'false'}">${n}</button>`;
+    }).join('');
+  }
+  function selectRepsValue(n) {
+    $('#reps').value = n == null || n === '' ? '' : String(n);
+    $$('#repsGrid .rep-btn').forEach(btn => {
+      const on = Number(btn.dataset.reps) === Number(n);
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
   }
   function swapAlternatives(session, ex, idx) {
     return engine.alternativesFor(ex.exerciseId, {
@@ -987,19 +1052,27 @@
     $('#setIndicators').innerHTML = chips;
     const form = $('#setForm'), editNotice = $('#editNotice'), doneNote = $('#exerciseDoneNote');
     const editing = ui.editingSet != null;
+    const lastLoad = lastLoadFor(ex.exerciseId), lastReps = lastRepsFor(ex.exerciseId, session.date), bw = Boolean(attrs?.bodyweight);
+    let loadValue, repsValue;
     if (editing) {
       form.hidden = false; editNotice.hidden = false; doneNote.hidden = true;
       $('#editSetLabel').textContent = `Série ${ui.editingSet + 1}`;
       $('#completeSetBtn').textContent = 'Salvar correção';
-      const rec = ex.setRecords[ui.editingSet]; $('#load').value = rec.loadKg != null ? String(rec.loadKg).replace('.', ',') : ''; $('#reps').value = rec.reps ?? '';
+      const rec = ex.setRecords[ui.editingSet];
+      loadValue = rec.loadKg != null ? String(rec.loadKg).replace('.', ',') : '';
+      repsValue = rec.reps ?? null;
     } else {
       form.hidden = allDone; editNotice.hidden = true; doneNote.hidden = !allDone;
       $('#completeSetBtn').textContent = 'Concluir série';
-      $('#load').value = ''; $('#reps').value = '';
+      loadValue = lastLoad != null ? String(lastLoad).replace('.', ',') : '';
+      repsValue = lastReps;
     }
-    const lastLoad = lastLoadFor(ex.exerciseId), bw = Boolean(attrs?.bodyweight);
-    $('#loadHint').textContent = `${bw ? 'Opcional para peso corporal. ' : ''}${lastLoad != null ? 'Última carga: ' + fmtKg(lastLoad) + ' kg' : 'Preenchimento manual em kg.'}`;
-    $('#load').placeholder = lastLoad != null ? `Última: ${fmtKg(lastLoad)} kg` : bw ? 'Opcional' : 'Ex.: 20';
+    $('#load').value = loadValue;
+    $('#reps').value = repsValue != null ? String(repsValue) : '';
+    renderLoadChips(lastLoad);
+    renderRepsGrid(repsValue);
+    $('#loadHint').textContent = `${bw ? 'Opcional para peso corporal. ' : ''}${lastLoad != null ? 'Última carga: ' + fmtKg(lastLoad) + ' kg · toque ou digite.' : 'Digite ou toque em um valor em kg.'}`;
+    $('#load').placeholder = bw ? 'Opcional' : 'Ex.: 20';
     $('#load').required = !bw;
     $('#setError').textContent = '';
     // Sugestão de progressão baseada no último treino concluído deste exercício (nunca aplicada automaticamente)
@@ -1015,7 +1088,7 @@
       sgBox.hidden = false;
       if (sg.type === 'load') sgBox.innerHTML = `<span><b>Sugestão de progressão:</b> ${fmtKg(sg.loadKg)} kg (${fmtKg(sg.baseLoadKg)} → ${fmtKg(sg.loadKg)} kg, ~5%) porque você atingiu ${sg.repsMax} repetições em todas as séries.</span><button type="button" class="ghost compact" id="applySuggestion">Usar sugestão</button>`;
       else sgBox.innerHTML = `<span><b>Sugestão de progressão:</b> você atingiu o topo da faixa (${sg.repsMax} rep.). Aumente a dificuldade com carga leve ou +1–2 repetições, sem alterar automaticamente os valores.</span>`;
-      const apply = $('#applySuggestion'); if (apply) apply.onclick = () => { if (sg?.loadKg != null) { $('#load').value = String(sg.loadKg).replace('.', ','); $('#reps').focus(); } };
+      const apply = $('#applySuggestion'); if (apply) apply.onclick = () => { if (sg?.loadKg != null) { $('#load').value = String(sg.loadKg).replace('.', ','); syncLoadChips(); const target = $('#repsGrid .rep-btn.active') || $('#repsGrid .rep-btn'); target?.focus(); } };
     } else { sgBox.hidden = true; sgBox.innerHTML = ''; }
     // Navegação
     const prev = $('#prevExercise'), next = $('#nextExercise');
@@ -1081,6 +1154,16 @@
     $('#execBack').onclick = goHomeAfterExecution;
     $('#execSound').onchange = e => { state.sound = Boolean(e.target.checked); save(); };
     $('#setForm').addEventListener('submit', handleSetSubmit);
+    $('#loadChips').addEventListener('click', e => {
+      const btn = e.target.closest('[data-load-value]'); if (!btn) return;
+      $('#load').value = String(btn.dataset.loadValue).replace('.', ',');
+      syncLoadChips();
+    });
+    $('#load').addEventListener('input', syncLoadChips);
+    $('#repsGrid').addEventListener('click', e => {
+      const btn = e.target.closest('[data-reps]'); if (!btn) return;
+      selectRepsValue(btn.dataset.reps);
+    });
     $('#setIndicators').addEventListener('click', e => {
       const chip = e.target.closest('[data-set]'); if (!chip || chip.disabled) return;
       const session = activeSession(); if (!session) return;
@@ -1156,6 +1239,12 @@
     $('#xpChip').onclick = openProgress;
     $('#openProgress')?.addEventListener('click', openProgress);
     $('#progressClose').onclick = () => $('#progressDialog').close();
+    $('#progressContent').addEventListener('click', e => {
+      const btn = e.target.closest('button'); if (!btn) return;
+      if (btn.id === 'clearHistoryBtn') { $('#clearHistoryConfirm').hidden = false; btn.hidden = true; }
+      else if (btn.id === 'clearHistoryCancelBtn') { $('#clearHistoryConfirm').hidden = true; $('#clearHistoryBtn').hidden = false; }
+      else if (btn.id === 'clearHistoryConfirmBtn') clearTrainingHistory();
+    });
     $('#openAnatomy').onclick = openAnatomyGeneric;
     $('#navHome').onclick = () => {
       if (ui.view === 'execution') { goHomeAfterExecution(); return; }
