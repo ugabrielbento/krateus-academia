@@ -271,7 +271,8 @@ await test('home: calendário é a tela inicial, sem boas-vindas, dia atual dest
   assert.equal(await page.locator('#choose').count(), 0);
   assert.equal(await page.locator('#homeView').isVisible(), true);
   assert.equal(await page.locator('#executionView').isHidden(), true);
-  assert.match(await page.title(), /KRATEUS FIT — Personal Training Grátis/);
+  assert.match(await page.title(), /KRATEUS FIT — Musculação e Treino/);
+  assert.ok(!/grátis|gratis|personal/i.test(await page.title()), 'título sem "grátis" ou "personal"');
   assert.equal(await page.locator('#dayDetails h2').innerText(), 'Quadríceps e panturrilhas');
   assert.equal(await page.locator('#dayDetails em').innerText(), 'QUARTA-FEIRA, 9 DE DEZEMBRO DE 2026');
   assert.match(await page.locator('#dayDetails').innerText(), /6 exercícios · 18 séries/);
@@ -1203,19 +1204,34 @@ await test('entrada: tela de carregamento, marca KRATEUS FIT sem Crateús Academ
   const { page, errors } = ctx;
   const html = await page.content();
   assert.ok(!/Crate[uú]s Academia|KRATEUS ACADEMIA/i.test(html), 'nenhuma menção a Crateús Academia/KRATEUS ACADEMIA no HTML');
+  const metaText = await page.evaluate(() => [...document.querySelectorAll('meta')].map(m => m.content || '').join(' '));
+  assert.ok(!/grátis|gratis|personal/i.test(metaText), 'metatags sem "grátis" ou "personal"');
   assert.equal(await page.locator('#splash').count(), 1, 'tela de carregamento presente');
   assert.match(await page.locator('#splash').getAttribute('aria-label'), /Carregando KRATEUS FIT/);
+  assert.ok(!/grátis|gratis|personal/i.test(await page.locator('#splash').textContent()), 'splash sem "grátis" ou "personal"');
   await page.locator('#splash').waitFor({ state: 'hidden', timeout: 6000 });
   assert.equal(await page.locator('#authView').isVisible(), true, 'entrada visível após carregamento');
   assert.equal(await page.locator('#heroStartBtn').isVisible(), true, 'CTA principal visível');
   const authText = await page.locator('#authView').innerText();
   assert.match(authText, /KRATEUS FIT/i);
+  assert.ok(!/grátis|gratis|personal/i.test(authText), 'entrada sem "personal" ou "grátis"');
   const heroText = await page.locator('.gate-hero').innerText();
   assert.match(heroText, /KRATEUS FIT/i);
-  assert.match(heroText, /PERSONAL TRAINING GRÁTIS/i);
   assert.match(heroText, /COMEÇAR AGORA/);
-  assert.ok(!/SEU TREINO|EVOLUÇÃO|743 exercícios|Professor\(a\)|Anatomia 3D|treinos por semana|desculpas/i.test(heroText), 'hero sem textos, números ou badges removidos');
+  assert.ok(!/PERSONAL TRAINING|grátis|gratis|SEU TREINO|EVOLUÇÃO|743 exercícios|Professor\(a\)|Anatomia 3D|treinos por semana|desculpas/i.test(heroText), 'hero sem textos, números ou badges removidos');
   assert.ok(!/Crate[uú]s Academia|KRATEUS ACADEMIA/i.test(authText), 'entrada sem marca antiga');
+  // atleta feminina animada: duas artes (normal e bíceps flexionado) com crossfade CSS
+  assert.equal(await page.locator('.gate-woman').count(), 1, 'camada da atleta presente');
+  const woman = await page.evaluate(() => {
+    const el = document.querySelector('.gate-woman');
+    const a = getComputedStyle(el, '::before'), b = getComputedStyle(el, '::after');
+    return { a: a.backgroundImage, b: b.backgroundImage, anim: b.animationName, dur: b.animationDuration };
+  });
+  assert.match(woman.a, /^url\("data:image\/webp;base64,/);
+  assert.match(woman.b, /^url\("data:image\/webp;base64,/);
+  assert.notEqual(woman.a, woman.b, 'quadros diferentes de movimento');
+  assert.equal(woman.anim, 'gate-flex', 'animação de flexão do músculo ativa');
+  assert.equal(woman.dur, '3.2s');
   // CTA leva para criar conta quando ainda não há conta local
   await page.locator('#heroStartBtn').click(); await page.waitForTimeout(180);
   assert.equal(await page.locator('#signupForm').isVisible(), true, 'CTA abre o cadastro');

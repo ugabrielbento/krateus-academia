@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## [Atleta animada e remoção de “personal grátis”] — 2026-12-26
+
+### Adicionado
+
+- Segundo quadro da atleta **mulher** (`assets/brand/hero-entry-flex.webp`, 1600×900), editado no ChatGPT a partir do primeiro para flexionar o bíceps com o halter mais alto; a entrada alterna os dois quadros com crossfade CSS (`gate-flex`, 3,2 s) e respeita `prefers-reduced-motion`.
+
+### Alterado
+
+- Removidas as menções a “personal training grátis”, “seu personal grátis”, “grátis”, “sem mensalidade” e “100% offline” promocional da entrada, do splash, do título, das metatags (`description`, `og:*`, `twitter:*`) e do card do link. Título agora é **KRATEUS FIT — Musculação e Treino**; splash usa “PREPARANDO SEU TREINO”; o selo de topo da entrada foi removido (fica só marca + CTA + atleta).
+- Card social refeito: selo “MUSCULAÇÃO · FORÇA · SAÚDE”, título “TREINO INTELIGENTE.”, texto sem “grátis/sem mensalidade” e chips “743 EXERCÍCIOS · ANATOMIA 3D · IMC + XP · 100% OFFLINE”.
+- `scripts/build-v21.mjs` valida e embute os dois WebPs da atleta no CSS; teste E2E da entrada valida remoção de “personal/grátis”, ausência do selo e a animação de flexão (`gate-flex`, 3.2s).
+
 ## [Entrada KRATEUS FIT, tela de carregamento e card do link] — 2026-12-26
 
 ### Adicionado
@@ -10,9 +22,9 @@
 
 ### Alterado
 
-- A entrada principal perdeu o subtítulo “KRATEUS ACADEMIA”, o headline “SEU TREINO. SUA EVOLUÇÃO.”, o parágrafo, os chips de recursos e os números de destaque; ficaram apenas a marca **KRATEUS FIT**, o selo “PERSONAL TRAINING GRÁTIS”, a atleta e o CTA **COMEÇAR AGORA** (abre o cadastro e foca o nome quando não há conta; com conta existente foca o login).
+- A entrada principal perdeu o subtítulo “KRATEUS ACADEMIA”, o headline “SEU TREINO. SUA EVOLUÇÃO.”, o parágrafo, os chips de recursos e os números de destaque; ficaram apenas a marca **KRATEUS FIT**, um selo de topo (removido depois), a atleta e o CTA **COMEÇAR AGORA** (abre o cadastro e foca o nome quando não há conta; com conta existente foca o login).
 - Layout da entrada reorganizado em duas colunas no desktop (marca/CTA à esquerda, painel de login à direita, atleta visível sem ficar atrás do card) e empilhado no mobile/tablet, sem overflow horizontal em 390×844.
-- Título da página atualizado para **KRATEUS FIT — Personal Training Grátis**; `scripts/build-v21.mjs` valida e embute `hero-entry.webp` no CSS; `scripts/prepare-deploy.mjs` exige e copia `social-card.jpg` para os pacotes estático e Node.
+- Título da página atualizado na época e depois trocado para **KRATEUS FIT — Musculação e Treino**; `scripts/build-v21.mjs` valida e embute `hero-entry.webp` no CSS; `scripts/prepare-deploy.mjs` exige e copia `social-card.jpg` para os pacotes estático e Node.
 - Teste E2E da entrada adicionado (tela de carregamento, remoção de Crateús Academia, textos removidos, CTA e mobile); suíte E2E passou a **24/24**.
 
 ## [Renomeação e publicação pública] — 2026-12-26

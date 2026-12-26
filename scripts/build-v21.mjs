@@ -31,15 +31,22 @@ const libraryJs = read('src/v21/library.js');
 const titlesJs = read('src/v21/titles.js');
 const appCss = read('src/v21/app.css');
 const anatomyRuntime = read('src/v21/anatomy-runtime.js');
-// Arte de fundo da entrada (gerada no ChatGPT; embutida para manter o HTML único offline).
-const heroPath = p('assets/brand/hero-entry.webp');
-if (!fs.existsSync(heroPath)) { console.error('ABORTADO: arte de entrada ausente em assets/brand/hero-entry.webp.'); process.exit(1); }
-const heroBytes = fs.readFileSync(heroPath);
-if (heroBytes.length < 1000 || heroBytes.subarray(0, 4).toString('ascii') !== 'RIFF' || heroBytes.subarray(8, 12).toString('ascii') !== 'WEBP') {
-  console.error('ABORTADO: assets/brand/hero-entry.webp inválido.'); process.exit(1);
+// Artes de entrada (geradas/editadas no ChatGPT; embutidas para manter o HTML único offline).
+function readWebp(rel) {
+  const abs = p(rel);
+  if (!fs.existsSync(abs)) { console.error(`ABORTADO: arte de entrada ausente em ${rel}.`); process.exit(1); }
+  const buf = fs.readFileSync(abs);
+  if (buf.length < 1000 || buf.subarray(0, 4).toString('ascii') !== 'RIFF' || buf.subarray(8, 12).toString('ascii') !== 'WEBP') {
+    console.error(`ABORTADO: ${rel} inválido.`); process.exit(1);
+  }
+  return buf;
 }
-const appCssOut = appCss.replace('__HERO_URI__', () => 'data:image/webp;base64,' + heroBytes.toString('base64'));
-if (appCssOut.includes('__HERO_URI__')) { console.error('ABORTADO: placeholder da arte de entrada não substituído.'); process.exit(1); }
+const heroBytes = readWebp('assets/brand/hero-entry.webp');
+const heroFlexBytes = readWebp('assets/brand/hero-entry-flex.webp');
+const appCssOut = appCss
+  .replace('__HERO_URI__', () => 'data:image/webp;base64,' + heroBytes.toString('base64'))
+  .replace('__HERO_FLEX_URI__', () => 'data:image/webp;base64,' + heroFlexBytes.toString('base64'));
+if (/__HERO(?:_FLEX)?_URI__/.test(appCssOut)) { console.error('ABORTADO: placeholder da arte de entrada não substituído.'); process.exit(1); }
 
 // --- CSS base da v20 (identidade visual e anatomia) ---
 const v20Css = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map(m => m[1]).join('\n');
@@ -190,6 +197,7 @@ const report = {
   anatomyPrefixChars: splitAt, anatomyRuntimeChars: anatomyRuntime.length,
   appChars: appJs.length, engineChars: engineJs.length, libraryChars: libraryJs.length, titlesChars: titlesJs.length,
   heroBytes: heroBytes.length, heroSha256: sha256(heroBytes),
+  heroFlexBytes: heroFlexBytes.length, heroFlexSha256: sha256(heroFlexBytes),
   note: 'Build local. Contém mídia embutida aprovada e deve permanecer fora do Git.',
 };
 fs.writeFileSync(p('reports/build-v21.json'), JSON.stringify(report, null, 2));

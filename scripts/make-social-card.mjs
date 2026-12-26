@@ -34,7 +34,7 @@ html,body{margin:0;width:1200px;height:630px;overflow:hidden;background:#02091a;
 .eyebrow span{color:#ffb866}
 .logo{margin-top:22px;font:italic 1000 30px/1 Impact,"Arial Black",Arial;letter-spacing:-.8px;text-shadow:0 8px 26px #000a}
 .logo i{color:#ff931e}
-h1{margin:12px 0 14px;font:italic 1000 68px/.9 Impact,"Arial Black",Arial;letter-spacing:-1.5px;text-shadow:0 16px 44px #000c}
+h1{margin:12px 0 14px;font:italic 1000 62px/.9 Impact,"Arial Black",Arial;letter-spacing:-1.5px;text-shadow:0 16px 44px #000c}
 h1 em{font-style:italic;background:linear-gradient(100deg,#ffc46b,#ff931e 50%,#ffd89a);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 p{margin:0 0 18px;font:600 18px/1.42 Arial;color:#dce9fa;text-shadow:0 2px 12px #000b}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
@@ -44,11 +44,11 @@ p{margin:0 0 18px;font:600 18px/1.42 Arial;color:#dce9fa;text-shadow:0 2px 12px 
 </style></head><body>
 <div class="card">
   <div class="content">
-    <div class="eyebrow"><i></i>PERSONAL TRAINING GRÁTIS <span>· 100% OFFLINE</span></div>
+    <div class="eyebrow"><i></i>MUSCULAÇÃO · FORÇA · SAÚDE</div>
     <div class="logo">KRATEUS <i>FIT</i></div>
-    <h1>SEU PERSONAL<br><em>GRÁTIS.</em></h1>
-    <p>743 exercícios com execução, professor(a), anatomia 3D, IMC e evolução por XP — sem mensalidade.</p>
-    <div class="chips"><span>743 EXERCÍCIOS</span><span>ANATOMIA 3D</span><span>IMC + XP</span><span>OFFLINE</span></div>
+    <h1>TREINO<br><em>INTELIGENTE.</em></h1>
+    <p>743 exercícios em GIF, professor(a), anatomia 3D, IMC e evolução por XP — direto no seu navegador.</p>
+    <div class="chips"><span>743 EXERCÍCIOS</span><span>ANATOMIA 3D</span><span>IMC + XP</span><span>100% OFFLINE</span></div>
     <div class="footer"><b></b><span>DIRETO NO NAVEGADOR · NO CELULAR</span></div>
   </div>
 </div>
