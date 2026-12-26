@@ -1,15 +1,15 @@
-# Relatório de entrega — KRATEUS FIT / Crateús Academia
+# Relatório de entrega — KRATEUS FIT / Krateus Academia
 
 Data local: 25/12/2026
 
 ## Identificação
 
-- Caminho local do projeto: `C:\Users\User\Documents\Projetos\Crateús Academia`
-- HTML offline entregue: `C:\Users\User\Documents\Projetos\Crateús Academia\dist\KRATEUS-FIT-v15.1.html`
-- Controle individual dos 897: `C:\Users\User\Documents\Projetos\Crateús Academia\data\controle-897.csv`
-- Repositório privado: `https://github.com/ugabrielbento/crateus-academia`
+- Caminho local do projeto: `C:\Users\User\Documents\Projetos\Krateus Academia`
+- HTML offline entregue: `C:\Users\User\Documents\Projetos\Krateus Academia\dist\KRATEUS-FIT-v15.1.html`
+- Controle individual dos 897: `C:\Users\User\Documents\Projetos\Krateus Academia\data\controle-897.csv`
+- Repositório público: `https://github.com/ugabrielbento/krateus-academia` (público desde 26/12/2026)
 - Branch: `main`
-- Commit inicial: `6010b1ed6d549383e1450f1610aa57bfac7778a0` (`6010b1e`), push confirmado em `origin/main`; visibilidade privada conferida antes e depois do envio. Metadados em `reports/github-push.json`.
+- Commit inicial: `6010b1ed6d549383e1450f1610aa57bfac7778a0` (`6010b1e`), push inicial confirmado em `origin/main`; visibilidade privada conferida antes e depois do envio inicial. Metadados em `reports/github-push.json`.
 - Natureza: **linha de base v15.1 preservada**, não a versão final com 897 animações nem a anatomia v17+ aprovada.
 
 ## O que foi entregue
@@ -63,9 +63,9 @@ Suíte completa: `node scripts/run-tests.mjs` → **SUÍTE OK em 96,5 s**.
 - Mídia: 6/6 GIFs originais decodificam; 12/12 quadros do rascunho e GIF validados.
 - Capturas revisadas visualmente; evidências em `reports/`. Detalhes e não-coberturas em `docs/TESTES.md`.
 
-### 6. GitHub privado
+### 6. GitHub (privado no envio inicial; público desde 26/12/2026)
 
-- `ugabrielbento/crateus-academia`, visibilidade **privada** confirmada antes do push.
+- `ugabrielbento/crateus-academia`, visibilidade **privada** confirmada no push inicial; renomeado para `ugabrielbento/krateus-academia` e tornado **público** em 26/12/2026.
 - Branch `main`, commit inicial e push realizados.
 - `.gitignore` impede versionamento de HTML com mídia, `dist/`, assets de mídia, `.blend`, frames e capturas; nenhum token/segredo foi adicionado.
 - Metadados sem mídia (CSV de controle, SQLite de catálogo, hashes, docs, scripts e testes) foram versionados.

@@ -6,7 +6,7 @@
 # (câmera ortográfica fixa 4.3, fundo branco puro, 352x352). Saída: quadros PNG para montagem do GIF.
 import bpy, math, os, time, json
 
-ROOT = 'C:/Users/User/Documents/Projetos/Crateús Academia'
+ROOT = 'C:/Users/User/Documents/Projetos/Krateus Academia'
 CUT = ROOT + '/assets/generated/gp-test/cutout/'
 FRAMES_DIR = ROOT + '/assets/generated/gp-test/frames/'
 PREVIEW_DIR = ROOT + '/reports/gp-test/'

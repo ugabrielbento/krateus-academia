@@ -1,14 +1,16 @@
 {
-  "url": "https://github.com/ugabrielbento/crateus-academia",
-  "visibility": "PRIVATE",
-  "isPrivate": true,
+  "url": "https://github.com/ugabrielbento/krateus-academia",
+  "visibility": "PUBLIC",
+  "isPrivate": false,
   "defaultBranch": "main",
-  "remote": "git@github.com:ugabrielbento/crateus-academia.git",
+  "remote": "git@github.com:ugabrielbento/krateus-academia.git",
+  "initialRepository": "ugabrielbento/crateus-academia",
   "initialCommit": "6010b1ed6d549383e1450f1610aa57bfac7778a0",
   "initialCommitShort": "6010b1e",
   "initialCommitMessage": "feat: linha de base KRATEUS FIT v15.1 com auditoria, midia e testes",
   "visibilityVerifiedBeforePush": true,
   "visibilityVerifiedAfterPush": true,
+  "publicRenamedAt": "2026-12-26",
   "isEmptyAfterPush": false,
   "ignoredLocally": [
     "sources/original/KRATEUS-FIT-v15.html",
@@ -20,6 +22,6 @@
     "reports/shots/",
     "reports/**/*.png"
   ],
-  "pushedFiles": 41,
-  "note": "Somente código, testes, documentação, metadados e hashes foram enviados; nenhuma mídia sem licença documentada foi publicada. O commit desta atualização de relatório é informado na resposta final."
+  "pushedFiles": 80,
+  "note": "Criado privado em 25/12/2026; renomeado para krateus-academia e tornado publico em 26/12/2026. Historico do Git reescrito para remover a senha staff de teste de docs/TESTES.md; senha administrativa local rotacionada. Somente codigo, testes, documentacao, metadados e hashes foram versionados; nenhuma midia sem licenca documentada foi publicada."
 }

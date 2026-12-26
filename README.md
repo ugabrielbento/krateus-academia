@@ -1,7 +1,7 @@
-# KRATEUS FIT — Crateús Academia
+# KRATEUS FIT — Krateus Academia
 
-Projeto local: `C:\Users\User\Documents\Projetos\Crateús Academia`
-Repositório privado: `https://github.com/ugabrielbento/crateus-academia` (branch `main`)
+Projeto local: `C:\Users\User\Documents\Projetos\Krateus Academia`
+Repositório público: `https://github.com/ugabrielbento/krateus-academia` (branch `main`)
 HTML offline local: `dist/KRATEUS-FIT-v21.html`
 Controle individual (inclui removidos): `data/controle-897.csv`
 Relatório completo: [`docs/RELATORIO.md`](docs/RELATORIO.md)
@@ -51,7 +51,7 @@ Esta entrega é uma **linha de base preservada da v15 com correções e infraest
 | Rascunho 2D em Blender Grease Pencil | 1 rascunho (`Arm_Circles`) produzido por MCP; **não integrado nem aprovado** |
 | Blender estável + MCP configurado e testado | Feito: Blender 5.3.1, addon 2.11, protocolo 23, operação real com 12 quadros |
 | Revisão no OpenPencil | **Não executada**: app desktop não estava conectado |
-| GitHub privado | Criado e verificado privado; commit inicial e push na `main` |
+| GitHub público | `https://github.com/ugabrielbento/krateus-academia` (branch `main`); renomeado e aberto em 26/12/2026 |
 | Revisão profissional de anatomia/mídia | **Pendente** |
 
 ## O que mudou na v15.1
@@ -128,7 +128,8 @@ reports/       evidências JSON e capturas locais (PNGs fora do Git)
 
 ## Direitos e segurança
 
-- Nada de mídia com licença não documentada foi enviado ao GitHub, nem mesmo no repositório privado.
+- Nada de mídia com licença não documentada foi enviado ao GitHub, nem mesmo quando o repositório era privado.
+- O repositório público contém código, testes, documentação e metadados; mídias de terceiros continuam fora do Git. A licença de uso do código ainda depende de decisão do responsável.
 - O HTML v15, `dist/`, GIFs, `.blend` e capturas derivadas estão no `.gitignore`; permanecem apenas localmente.
 - Credenciais não foram gravadas no projeto. O token do `imagegen` está apenas na configuração local do OpenCode e não foi copiado para logs/documentos.
 - Nenhum crédito de geração de imagem/vídeo foi consumido.

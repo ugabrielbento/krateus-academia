@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## [Renomeação e publicação pública] — 2026-12-26
+
+### Alterado
+
+- Projeto renomeado de **Crateús Academia** / `crateus-academia` para **Krateus Academia** / `krateus-academia` (GitHub, `package.json`, `package-lock.json`, README, AGENTS, relatório, scripts Blender e pasta local `C:\Users\User\Documents\Projetos\Krateus Academia`).
+- Repositório renomeado para `ugabrielbento/krateus-academia` e tornado **público** (branch `main`).
+- Histórico do Git reescrito para remover a senha staff de teste de `docs/TESTES.md`; senha administrativa local rotacionada.
+- Subtítulo da tela de login atualizado para **KRATEUS ACADEMIA** e build v21/deploy regenerados.
+- Nenhuma mídia de terceiros foi adicionada ao Git; o repositório público contém código, testes, documentação e metadados. A licença de redistribuição do código ainda depende de decisão do responsável.
+
 ## [v21 — catálogo de musculação + alongamentos, 743/743 com GIF] — 2026-12-26
 
 ### Adicionado
@@ -76,7 +86,7 @@
 
 ### Adicionado
 
-- Estrutura do projeto em `C:\Users\User\Documents\Projetos\Crateús Academia` com `sources/`, `data/`, `assets/`, `scripts/`, `tests/`, `docs/`, `blender/`, `reports/` e `dist/`.
+- Estrutura do projeto em `C:\Users\User\Documents\Projetos\Krateus Academia` com `sources/`, `data/`, `assets/`, `scripts/`, `tests/`, `docs/`, `blender/`, `reports/` e `dist/`.
 - Backup e manifesto SHA-256 das fontes recebidas em `sources/manifest.json`.
 - Build reproduzível `scripts/build.mjs`: aplica 9 patches explícitos sobre a v15 imutável e valida o hash de origem.
 - `data/controle-897.csv` com 897 linhas e 15 colunas (status, origem, licença, atribuição, restrições comerciais, arquivo, SHA-256, correspondência, revisão e pendências).
@@ -86,7 +96,7 @@
 - Blender 5.3.1 instalado de ZIP oficial com SHA-256 conferido; addon MCP for Blender 2.11 habilitado; entrada `blender` no OpenCode; telemetria desligada; listener local.
 - Rascunho Grease Pencil `Arm_Circles` (12 quadros, 352×352, `assets/generated/arm-circles/arm-circles-draft.gif`), não integrado ao HTML.
 - Documentação permanente: `README.md`, `AGENTS.md`, `docs/INVENTARIO.md`, `docs/ANATOMIA.md`, `docs/MIDIA.md`, `docs/BLENDER.md`, `docs/TESTES.md`, `docs/DECISOES-E-LACUNAS.md`, `docs/RELATORIO.md`.
-- Repositório privado `ugabrielbento/crateus-academia` com commit inicial e push na branch `main`.
+- Repositório criado como privado em `ugabrielbento/crateus-academia` (hoje público como `ugabrielbento/krateus-academia`) com commit inicial e push na branch `main`.
 
 ### Corrigido
 

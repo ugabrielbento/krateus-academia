@@ -6,7 +6,7 @@ import bpy
 import math
 import os
 
-ROOT = 'C:/Users/User/Documents/Projetos/Crateús Academia'
+ROOT = 'C:/Users/User/Documents/Projetos/Krateus Academia'
 SAMPLE = os.environ.get('KRATEUS_SAMPLE', 'Arm_Circles')
 FRAME_COUNT = 16
 FPS = 12

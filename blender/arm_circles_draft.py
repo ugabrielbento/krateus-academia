@@ -5,7 +5,7 @@ import bpy
 import math
 import os
 
-ROOT = 'C:/Users/User/Documents/Projetos/Crateús Academia'
+ROOT = 'C:/Users/User/Documents/Projetos/Krateus Academia'
 OUT = ROOT + '/blender/arm-circles-draft'
 FRAMES = OUT + '/frames'
 os.makedirs(FRAMES, exist_ok=True)

@@ -1,6 +1,6 @@
 # AGENTS.md — regras permanentes para continuidade (OpenCode e ChatGPT)
 
-Leia este arquivo, `README.md`, `docs/DECISOES-E-LACUNAS.md` e `docs/MIDIA.md` antes de qualquer alteração. O projeto é a continuação do KRATEUS FIT / Crateús Academia; não reconstrua nem descarte funcionalidades aprovadas.
+Leia este arquivo, `README.md`, `docs/DECISOES-E-LACUNAS.md` e `docs/MIDIA.md` antes de qualquer alteração. O projeto é a continuação do KRATEUS FIT / Krateus Academia; não reconstrua nem descarte funcionalidades aprovadas.
 
 ## 1. Produto e idioma
 
@@ -50,13 +50,14 @@ Leia este arquivo, `README.md`, `docs/DECISOES-E-LACUNAS.md` e `docs/MIDIA.md` a
 - Regressões conhecidas: 2 exercícios sem instrução em inglês no SQLite (`Iron_Cross`, `Side_Jackknife`), 24 sem linhas de imagem, 38 alertas de imagem repetida. Não preencha com conteúdo inventado.
 - Atualize `README.md`, `CHANGELOG.md`, relatórios e CSV sempre que mudar comportamento/mídia.
 
-## 6. GitHub privado
+## 6. GitHub público
 
-- Repositório: `ugabrielbento/crateus-academia`, **privado**, branch `main`.
+- Repositório: `ugabrielbento/krateus-academia`, **público**, branch `main`.
 - `.gitignore` deve excluir credenciais/tokens, caches, dados pessoais, node_modules, builds com mídia embutida e qualquer arquivo sem direito de redistribuição.
-- Mesmo em repositório privado, não publique mídia sem direitos. Hoje ficam fora do Git: HTMLs com mídia, `dist/`, `assets/originals/`, `assets/generated/`, `.blend`, frames e capturas PNG.
-- Preserve outros repositórios; nunca altere projetos existentes nem exponha segredos/tokens em logs, commits ou documentação.
-- Use Git LFS apenas quando necessário e autorizado. Verifique visibilidade privada antes do push e informe URL, branch e commit.
+- Mesmo em repositório público, não publique mídia sem direitos. Hoje ficam fora do Git: HTMLs com mídia, `dist/`, `assets/originals/`, `assets/generated/`, `.blend`, frames e capturas PNG.
+- Preserve outros repositórios; nunca altere projetos existentes nem exponha segredos/tokens em logs, commits ou documentação. Senhas administrativas reais só existem em variáveis de ambiente do servidor, nunca em arquivos versionados.
+- Use Git LFS apenas quando necessário e autorizado. Verifique a visibilidade pública e o conteúdo versionado antes do push e informe URL, branch e commit.
+- A licença de redistribuição do código ainda depende de decisão do responsável; não adicione `LICENSE` sem autorização.
 
 ## 7. MCPs, Blender, OpenPencil e IA
 

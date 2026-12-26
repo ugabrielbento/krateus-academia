@@ -1,9 +1,9 @@
 ﻿{
-  "name": "crateus-academia",
+  "name": "krateus-academia",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "KRATEUS FIT / Crateús Academia - linha de base offline, auditoria de catálogo e pipeline de mídia 2D",
+  "description": "KRATEUS FIT / Krateus Academia - app offline de musculação com 743 exercícios em GIF 2D, gamificação, ranking online local e painel administrativo",
   "engines": {
     "node": ">=22.5.0"
   },

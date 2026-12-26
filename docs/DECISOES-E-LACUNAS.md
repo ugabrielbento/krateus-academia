@@ -60,7 +60,7 @@ Lacunas atuais: **442 exercícios sem GIF correspondente** na fonte (permanecem 
 | Instalar Blender portátil oficial (ZIP) em vez de MSI | Usuário sem privilégio de administrador; ZIP oficial e checksum conferido | Blender 5.3.1 funcional em `C:\Users\User\Apps\Blender` |
 | Usar o pacote oficial `mcp-for-blender` (sucessor do `blender-mcp`) | Documentação oficial atual; `uv` já instalado | Addon 2.11/protocolo 23, listener local, telemetria desligada, operação real bem-sucedida |
 | Manter o rascunho Grease Pencil fora do HTML | Qualidade simplificada frente aos GIFs aprovados e revisão profissional pendente | Evita inflar a contagem ou degradar o padrão visual; fica disponível para aprovação/refinamento |
-| Excluir do Git HTML/dist/mídia/capturas | Prompt proíbe publicar mídia sem direitos mesmo em repositório privado | Repositório privado recebe código, testes, docs e metadados (CSV/hashes); mídia fica local |
+| Excluir do Git HTML/dist/mídia/capturas | Prompt proíbe publicar mídia sem direitos mesmo em repositório privado | Repositório público (desde 26/12/2026) recebe código, testes, docs e metadados (CSV/hashes); mídia fica local |
 | Documentar MCPs pelos nomes reais | O config do OpenCode usa `codegraph`, `context7`, `serena`; não existem “CodeGrep”/“Context” literais | Evita instruções impossíveis para os próximos agentes |
 
 ## Lacunas e bloqueios (ordem de prioridade)
@@ -77,4 +77,4 @@ Lacunas atuais: **442 exercícios sem GIF correspondente** na fonte (permanecem 
 
 - Data de referência dos testes: 25/12/2026 (fuso local), com relógio controlado nos testes de calendário.
 - Plano padrão de exemplo: segundas, quartas e sextas (`pattern = [1,3,5]`), alternando treinos A/B como na v15.
-- O HTML offline local não foi publicado em página pública; foi entregue por caminho local e repositório privado.
+- O HTML offline local não foi publicado em página pública; o repositório público contém apenas código, testes, docs e metadados sem mídia embutida.

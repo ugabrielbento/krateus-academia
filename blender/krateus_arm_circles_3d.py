@@ -29,7 +29,7 @@ import time
 import numpy as np
 from mathutils import Vector, Quaternion
 
-ROOT = 'C:/Users/User/Documents/Projetos/Crateús Academia'
+ROOT = 'C:/Users/User/Documents/Projetos/Krateus Academia'
 GLB = ROOT + '/sources/received-v19-animacoes/anatomy-real/male.glb'
 OUT_DIR = ROOT + '/assets/generated/arm-circles-3d'
 FRAMES_RGBA = OUT_DIR + '/frames-rgba'
