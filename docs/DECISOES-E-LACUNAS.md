@@ -1,6 +1,34 @@
 # Decisões e lacunas
 
-## Decisões tomadas nesta etapa
+## Atualização 26/12/2026 — catálogo de musculação + alongamentos (743)
+
+| Decisão | Motivo | Efeito |
+|---|---|---|
+| Filtrar o catálogo ativo para Força + Levantamento básico + Alongamento | Pedido do responsável: remover exercícios fora da musculação de academia, mantendo os alongamentos | 743 exercícios ativos; 154 removidos (Aeróbico 35, Pliometria 63, Provas de força 21, Levantamento olímpico 35); v20 de origem intacta |
+| Plano feminino com 3 dias de glúteos/inferiores e 2 de superiores | Referências de treino feminino: prioridade a glúteos/pernas (2–3x/semana) e 2x superiores | Divisão feminina distinta da masculina; masculino mantém 3 superiores/2 inferiores |
+| Descanso opcional com sugestões | Pedido do responsável: sábado não precisa ser descanso obrigatório | Sábado/domingo aceitam treino escolhido antecipadamente ou no dia; sem escolha continuam descanso e não contam falta |
+| Leg_Press com GIF da internet | Joelho afundava no fim do GIF original aprovado | GIF `sled 45° leg press` embutido; original preservado em `assets/originals/gifs/Leg_Press.gif`, fora do app |
+| Completar 743/743 com GIF | Pedido do responsável: todos os exercícios ativos precisam ter GIF | 431 Gym visual + 3 brickgym (vídeos 3D → GIF) + 3 originais + 306 pares de fotos free-exercise-db → GIF 180×180; 0 fallback vetorial ativo |
+| Substituir fallbacks vetoriais restantes por brickgym | Imagens vetoriais foram reprovadas pelo responsável; GPT Image/Nano Banana indisponíveis (MCP sem DNS; ChatGPT/Gemini exigem login; Blender desconectado sem gerador) | 3 exercícios kettlebell com vídeo 3D do brickgym convertido para GIF; os 20 fallbacks de cardio saíram com a remoção da categoria Aeróbico |
+| Remover rótulos “Animação 2D”/“Demonstração 2D”/“revisão técnica pendente” | Pedido do responsável: não repetir esses nomes na interface | Legendas/captions removidas; crédito de terceiros mantido no rodapé da biblioteca, manifesto e CSV |
+| Troca de exercício na sessão com alternativas atuais | Pedido do responsável: academia pode não ter o equipamento; trocar mantendo músculo/função e evitar arcaicos/máquinas em desuso | Botão "Trocar exercício" na execução (antes da 1ª série), até 2 alternativas atuais do mesmo grupo, sem alterar plano/ciclos; original fica em swappedFrom e aparece no resumo |
+
+Lacunas atuais: 306 GIFs ativos ainda são toggles de 2 fotos (inicial/final) do free-exercise-db — não animações contínuas; GPT Image/Nano Banana indisponíveis neste ambiente; revisão profissional/anatômica pendente; uso local acadêmico sem redistribuição pública.
+
+## Atualização 26/12/2026 — 3D estático + GIFs da internet
+
+| Decisão | Motivo | Efeito |
+|---|---|---|
+| 3D estático com principal vermelho e secundário laranja | Direção do responsável: o boneco não deve animar; só indicar o grupo muscular trabalhado | Removido pulso/redesenho automático; secundários com cor única laranja; biblioteca continua sem 3D |
+| Buscar GIFs de execução na internet conforme a galeria | Direção do responsável; substitui a produção própria de animações | 451 GIFs baixados de `hasaneyldrm/exercises-dataset` (Gym visual, 180×180) e embutidos no HTML; 4 originais preservados |
+| Usar mídia Gym visual sem preocupação de licença | Autorização expressa do responsável para uso acadêmico local, sem distribuição | Crédito `© Gym visual — https://gymvisual.com/` exibido e registrado; mídia fora do Git em `assets/generated/` |
+| Correspondência canônica + aliases revisados | Evitar GIFs errados/genéricos para exercícios diferentes | 326 canônicos + 125 aliases; cada GIF de origem usado por no máximo um exercício; 442 sem correspondência na fonte |
+| GIFs da internet não influenciam o plano | Evitar trocar exercícios do plano por causa de mídia não revisada | `mediaSet` do motor mantém apenas os 4 GIFs originais aprovados |
+| Não integrar a animação 3D de `Arm_Circles` | Direção mudou para 3D estático + GIF | Arquivos de `assets/generated/arm-circles-3d/` e Blender ficam como experimento local não usado pelo app |
+
+Lacunas atuais: **442 exercícios sem GIF correspondente** na fonte (permanecem com placeholder); revisão profissional das correspondências/instruções pendente; uso acadêmico local dos GIFs, sem redistribuição pública.
+
+## Decisões tomadas na linha de base (25/12/2026)
 
 | Decisão | Motivo | Efeito |
 |---|---|---|

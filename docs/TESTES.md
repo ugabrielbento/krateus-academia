@@ -71,3 +71,9 @@ Geradas capturas sem relógio falso, offline: `reports/shots/desktop-home.png`, 
 - OpenPencil não foi testado porque o app desktop não estava conectado.
 - Não há teste humano de acessibilidade (leitores de tela, contraste em todos os temas) nem revisão profissional de anatomia/instruções.
 - Os 893 exercícios sem animação não têm GIF para testar; o rascunho Grease Pencil não está integrado.
+
+## Atualização v21 (26/12/2026) — troca de exercício
+
+- `node scripts/build-v21.mjs`: build offline v21 gerado.
+- `node --test tests/engine-v21.test.mjs`: 14/14 PASS (alternativas atuais, filtros de equipamento/limitação, fallback e cobertura dos planos).
+- `node tests/e2e-v21.mjs`: 16/16 PASS em Chrome real (troca antes da 1ª série, persistência, resumo e ausência de alternativa compatível).

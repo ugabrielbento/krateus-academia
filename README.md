@@ -2,11 +2,26 @@
 
 Projeto local: `C:\Users\User\Documents\Projetos\Crateús Academia`
 Repositório privado: `https://github.com/ugabrielbento/crateus-academia` (branch `main`)
-HTML offline local: `dist/KRATEUS-FIT-v15.1.html`
-Controle individual: `data/controle-897.csv`
+HTML offline local: `dist/KRATEUS-FIT-v21.html`
+Controle individual (inclui removidos): `data/controle-897.csv`
 Relatório completo: [`docs/RELATORIO.md`](docs/RELATORIO.md)
 
-## Situação real em 25/12/2026
+## Estado atual em 26/12/2026 — v21 (3D estático, musculação + alongamentos, 743 exercícios)
+
+- Build atual: `dist/KRATEUS-FIT-v21.html` (arquivo único offline, ~78,3 MB).
+- **Catálogo ativo: 743 exercícios** — Força (584) + Levantamento básico (38) + **Alongamento (121, mantido)**. Removidos 154 que não são musculação de academia: Aeróbico (35), Pliometria (63), Provas de força (21) e Levantamento olímpico (35). A remoção é aplicada no build (`KEEP_CATEGORIES`) sem alterar a v20 de origem.
+- **Todos os 743 exercícios ativos têm GIF**: 434 de terceiros na internet (431 Gym visual via `hasaneyldrm/exercises-dataset` + 3 brickgym convertidos de vídeo 3D), 3 originais aprovados (352×352) e 306 montados do par de fotos inicial/final do próprio free-exercise-db (180×180, 2 quadros). **Zero animações vetoriais de fallback no catálogo ativo.**
+- `Leg_Press` passou a usar GIF da internet (`sled 45° leg press`) porque o GIF original tinha o joelho afundando no fim; o original continua preservado localmente, fora do app.
+- **Planos diferentes para homens e mulheres**: feminino prioriza glúteos/membros inferiores em 3 dias (glúteos/posteriores, quadríceps/panturrilhas, glúteos/abdômen) + 2 dias de superiores (costas/bíceps; peito/ombros/tríceps); masculino mantém 3 dias de superiores (peito/tríceps, costas/bíceps, ombros/abdômen) e 2 de inferiores (quadríceps/panturrilhas, posteriores/glúteos). A ênfase opcional em glúteos continua para o feminino.
+- **Descanso opcional**: sábado/domingo deixam de ser descanso obrigatório; o app sugere os 5 treinos do plano para o dia, permite escolher antecipadamente e iniciar no dia. Sem escolha, o dia continua como descanso e nunca conta como falta.
+- **Interface limpa**: removidos os rótulos “Animação 2D”, “Demonstração 2D da internet”, “revisão técnica pendente” e “GIF disponível”.
+- Anatomia 3D do app: **estática** (sem pulso/rotação automática), corpo cinza, **principais em vermelho** (`#ff384d`) e **secundários em laranja** (`#ffac45`), destacando somente os grupos do exercício atual; rotação/zoom continuam manuais. A biblioteca segue sem visualizador 3D.
+- Mídias © Gym visual / brickgym / free-exercise-db: uso local acadêmico, sem redistribuição pública; crédito registrado em `data/gifs-internet.json` e no CSV.
+- **Troca de exercício na sessão**: botão "Trocar exercício" na execução permite substituir qualquer exercício, antes da primeira série, por até 2 alternativas atuais do mesmo músculo/função, priorizando outro equipamento e respeitando limitações/plano; a troca vale só para a sessão e o resumo registra o exercício original.
+- Testes v21: `tests/engine-v21.test.mjs` **14/14** e `tests/e2e-v21.mjs` **16/16**.
+- As seções abaixo descrevem a linha de base histórica v15.1; os arquivos v20 recebidos estão em `sources/received-v20/` e o código v21 em `src/v21/`.
+
+## Situação real em 25/12/2026 (linha de base histórica v15.1)
 
 Esta entrega é uma **linha de base preservada da v15 com correções e infraestrutura**, não a versão final com 897 animações.
 

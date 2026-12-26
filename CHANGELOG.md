@@ -1,5 +1,52 @@
 # CHANGELOG
 
+## [v21 — catálogo de musculação + alongamentos, 743/743 com GIF] — 2026-12-26
+
+### Adicionado
+
+- Catálogo ativo filtrado para **musculação de academia + alongamentos**: 743 exercícios (Força 584, Levantamento básico 38, Alongamento 121). Removidos 154 (Aeróbico 35, Pliometria 63, Provas de força 21, Levantamento olímpico 35) via `KEEP_CATEGORIES` no build, sem editar a v20.
+- **743 de 743 exercícios ativos com GIF**: 431 Gym visual (internet), 3 brickgym (vídeos 3D convertidos: Kettlebell Halo e variações), 3 originais aprovados e 306 montados do par de fotos inicial/final do free-exercise-db (com fallback vetorial descartado do catálogo ativo).
+- `scripts/fetch-missing-gifs.mjs` (pares de fotos → GIF 180×180) e `scripts/make-fallback-gifs.mjs` (fallback vetorial, hoje fora do catálogo ativo); `data/gifs-internet.json` consolidado.
+- Planos **masculino e feminino diferentes**: feminino com 3 dias de glúteos/membros inferiores (glúteos/posteriores, quadríceps/panturrilhas, glúteos/abdômen) e 2 de superiores (costas/bíceps; peito/ombros/tríceps); masculino com 3 superiores e 2 inferiores. Ênfase opcional em glúteos para mulheres.
+- Descanso **opcional** no sábado/domingo: sugestões dos 5 treinos, escolha antecipada (`restChoices`), início no dia; sem escolha continua descanso e não vira falta. Estado aditivo na chave `kfsetsV8`.
+- Troca de exercício na sessão (qualquer exercício, antes da primeira série): até 2 alternativas atuais do mesmo músculo/função, de preferência com outro equipamento, respeitando limitações e modo do plano; histórico registra o original ("Trocado: ...").
+- Testes novos/atualizados: descanso opcional, remoção de rótulos, divisão feminina, biblioteca 743.
+
+### Alterado
+
+- `Leg_Press` trocado pelo GIF da internet (`sled 45° leg press`) para corrigir o joelho afundando no fim; original preservado localmente, fora do app.
+- Removidos da interface os rótulos “Animação 2D”, “Demonstração 2D da internet”, “revisão técnica pendente” e “GIF disponível”; legendas de GIF removidas; crédito permanece no rodapé/CSV/manifesto.
+- `build-v21.mjs` deixa de embutir exercícios/mídias removidos; relatório informa `sourceCatalogCount`, `catalogCount`, `removedCatalogCount` e `removedByCategory`.
+- `data/controle-897.csv`: 154 linhas marcadas como “Removido do catálogo” (fora da musculação); 743 ativas com GIF.
+
+### Pendente / bloqueado
+
+- 306 GIFs ativos ainda são pares de fotos inicial/final (free-exercise-db) alternadas em 2 quadros, não animações contínuas; revisão profissional pendente.
+- GPT Image/Nano Banana não estavam acessíveis (imagegen MCP sem DNS; ChatGPT/Gemini exigem login; Blender MCP desconectado e sem gerador de imagem); os 3 fallbacks restantes foram trocados por vídeos 3D do brickgym convertidos para GIF.
+- OpenPencil e arquivos v17+ (anteriores à v20) continuam não confirmados.
+
+## [v21 + galeria 3D/GIFs] — 2026-12-26
+
+### Adicionado
+
+- 451 GIFs de exercícios da internet (Gym visual via `hasaneyldrm/exercises-dataset`, 180×180, 10 fps) baixados, validados com ffprobe e embutidos no HTML offline v21; total de **455 de 897** exercícios com GIF (incluindo os 4 originais aprovados).
+- Correspondência automática canônica (nome/equipamento/sinônimos) + aliases revisados em `data/gif-internet-aliases.json`; cada GIF de origem é usado por no máximo um exercício. Manifesto `data/gifs-internet.json`, índice `data/gif-internet-source.json`, relatório `reports/gif-internet-report.json`.
+- Atribuição visível na galeria e no treino: `Demonstração 2D da internet · © Gym visual — gymvisual.com · revisão técnica pendente`.
+- Testes E2E v21 para GIF da internet (180×180 + atribuição), legenda principal vermelha/secundária laranja e canvas 3D estático (duas capturas idênticas).
+
+### Alterado
+
+- Anatomia 3D do v21 agora é estática: removido o pulso dos músculos principais e a rotação/redesenho automático; secundários usam laranja único (`#ffac45`).
+- Apenas os 4 GIFs originais aprovados continuam influenciando a escolha do plano; os GIFs da internet são apenas ilustrativos.
+- `data/controle-897.csv` atualizado para as linhas com GIF da internet (origem, crédito, arquivo, SHA-256, correspondência e pendências).
+- Textos da biblioteca informam a origem dos GIFs da internet e a revisão pendente.
+
+### Pendente / bloqueado
+
+- 442 exercícios sem GIF correspondente na fonte (permanecem com placeholder “Animação 2D em preparação”).
+- Revisão profissional das correspondências e das instruções pendente; uso dos GIFs Gym visual somente local/acadêmico, sem redistribuição pública.
+- OpenPencil e arquivos v17+ (anteriores à v20) continuam não confirmados; o 3D estático usa a base anatômica v20 recebida.
+
 ## [0.1.0] — 2026-12-25 (linha de base v15.1)
 
 ### Adicionado
