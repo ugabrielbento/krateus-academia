@@ -29,6 +29,30 @@ test('divisão masculina e feminina: 5 dias, feminino com 3 dias de glúteos/mem
   assert.equal(m[6], undefined); assert.equal(m[0], undefined); assert.equal(f[6], undefined); assert.equal(f[0], undefined);
 });
 
+test('cadastro rápido: regras fixas cruzam gênero, objetivo, nível e local em um plano semanal determinístico', () => {
+  const mulherGluteos = E.planFromOnboarding({ gender: 'female', goal: 'glutes', level: 'advanced', equipment: 'home' });
+  assert.equal(mulherGluteos.template, 'female'); assert.equal(mulherGluteos.anatomyModel, 'female');
+  assert.equal(mulherGluteos.level, 'advanced'); assert.equal(mulherGluteos.equipment, 'home');
+  assert.equal(mulherGluteos.lowerEmphasis, true);
+  assert.equal(mulherGluteos.profile.gender, 'female'); assert.equal(mulherGluteos.profile.goal, 'glutes');
+  assert.match(mulherGluteos.rationale[0], /3 dias priorizam glúteos e membros inferiores/);
+  assert.match(mulherGluteos.rationale[1], /ênfase de \+1 exercício de glúteos/);
+  // homem com "glúteos" (opção não exibida para ele) cai em hipertrofia masculina, sem ênfase
+  const homem = E.planFromOnboarding({ gender: 'male', goal: 'glutes', level: 'beginner', equipment: 'academy' });
+  assert.equal(homem.template, 'male'); assert.equal(homem.anatomyModel, 'male');
+  assert.equal(homem.profile.goal, 'muscle'); assert.equal(homem.lowerEmphasis, false);
+  assert.match(homem.rationale[0], /3 dias priorizam membros superiores/);
+  // mulher em emagrecimento mantém a divisão feminina (3 inferiores) sem ênfase extra
+  const mulherEmagrecer = E.planFromOnboarding({ gender: 'female', goal: 'fat_loss' });
+  assert.equal(mulherEmagrecer.template, 'female'); assert.equal(mulherEmagrecer.level, 'intermediate');
+  assert.equal(mulherEmagrecer.equipment, 'academy'); assert.equal(mulherEmagrecer.lowerEmphasis, false);
+  assert.match(mulherEmagrecer.rationale[1], /sem promessa de emagrecimento/);
+  // entradas ausentes/inválidas têm padrão fixo e não quebram o motor
+  const fallback = E.planFromOnboarding({});
+  assert.equal(fallback.template, 'male'); assert.equal(fallback.level, 'intermediate'); assert.equal(fallback.equipment, 'academy');
+  assert.deepEqual(E.planFromOnboarding({ gender: 'female', goal: 'glutes', level: 'advanced', equipment: 'home' }), mulherGluteos);
+});
+
 test('motor masculino intermediário: 3+3 nos superiores, 6 exercícios/18 séries, ordem e exclusividade', () => {
   const cycle = normSettings(CFG_M, 0);
   assert.deepEqual(Object.keys(cycle.days).sort(), ['1', '2', '3', '4', '5']);
@@ -220,7 +244,21 @@ test('alternativas de troca: exercícios atuais do mesmo grupo, outro equipament
   }
   const knee = engine.alternativesFor('Leg_Press', { ...base, limitations: ['knee'] });
   assert.equal(knee.length, 2);
-  for (const a of knee) assert.ok(!E.LIMITATIONS.knee.blocked.test(a.norm), a.id);
+  for (const a of knee) {
+    assert.ok(!E.LIMITATIONS.knee.blocked.test(a.norm), a.id);
+    assert.ok(!/terra|deadlift|prensa|leg press|flexão de quadril/.test(a.norm), a.id);
+  }
+  assert.ok(knee.some(a => a.id === 'Leg_Extensions' || a.id === 'Single-Leg_Leg_Extension'), 'knee deve preferir extensora do mesmo grupo');
+  const kneeLow = engine.alternativesFor('Leg_Press', { ...base, limitations: ['knee', 'lowerBack'] });
+  assert.equal(kneeLow.length, 2);
+  for (const a of kneeLow) assert.ok(/extensora/.test(a.norm), a.id);
+  assert.ok(kneeLow.every(a => !['Leg_Press', 'Narrow_Stance_Leg_Press'].includes(a.id)), 'não repetir a mesma prensa');
+  const homeExtreme = engine.alternativesFor('Leg_Press', { ...base, equipment: 'home', limitations: ['knee', 'lowerBack', 'shoulder'] });
+  assert.ok(homeExtreme.length <= 2);
+  for (const a of homeExtreme) {
+    assert.ok(a.id !== 'Leg_Press' && a.groups.includes('Quadríceps'));
+    assert.ok(!/terra|deadlift|prensa|leg press|flexão de quadril/.test(a.norm), a.id);
+  }
   const home = engine.alternativesFor('Leg_Press', { ...base, equipment: 'home' });
   assert.equal(home.length, 2);
   for (const a of home) assert.ok(!['Máquina', 'Polia'].includes(a.equip), a.id);

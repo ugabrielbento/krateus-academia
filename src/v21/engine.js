@@ -312,18 +312,26 @@ globalThis.KrateusEngine = (() => {
       const order = familyOrder(group);
       const origFam = family(orig, group);
       const origIdx = order.has(origFam) ? order.get(origFam) : -1;
+      const slotDefs = SLOT_RULES[group] || [];
+      const validFams = new Set(slotDefs.flatMap(d => d.families || []));
       const pool = records.filter(a => a.id !== exerciseId && a.strength && a.groups.includes(group) &&
         !ARCHAIC_EXERCISE_PATTERNS.test(a.norm) && !ARCHAIC_EQUIPMENT.has(a.equip) &&
         allowedByEquipment(a, equipment) && allowedByLimitations(a, limitations));
-      const scored = pool.map(a => {
+      const sameMachine = (a, fam) => fam === origFam && a.equip === orig.equip;
+      const functional = validFams.size && validFams.has(origFam)
+        ? pool.filter(a => validFams.has(family(a, group)))
+        : pool;
+      const differentMachine = functional.filter(a => !sameMachine(a, family(a, group)));
+      const candidates = differentMachine.length ? differentMachine : functional;
+      const scored = candidates.map(a => {
         const fam = family(a, group);
         const idx = order.has(fam) ? order.get(fam) : -1;
-        const def = (SLOT_RULES[group] || []).find(d => (d.families || []).includes(fam)) || (SLOT_RULES[group] || []).find(d => d.test?.(a));
+        const def = slotDefs.find(d => (d.families || []).includes(fam)) || slotDefs.find(d => d.test?.(a));
         let score = 0;
-        if (a.mechanic === orig.mechanic) score += 60;
-        if (fam === origFam) score += 40;
-        else if (origIdx >= 0 && idx >= 0) score += Math.max(0, 20 - 10 * Math.abs(idx - origIdx));
-        if (fam === origFam && a.equip === orig.equip) score -= 80;
+        if (a.mechanic === orig.mechanic) score += 40;
+        if (fam === origFam) score += 100;
+        else if (origIdx >= 0 && idx >= 0) score += Math.max(0, 70 - 30 * Math.abs(idx - origIdx));
+        if (sameMachine(a, fam)) score -= 80;
         if (a.equip !== orig.equip) score += 10;
         score += CURRENT_EQUIPMENT_WEIGHT[a.equip] || 0;
         if (def && (def.preferIds?.includes(a.id) || def.prefer?.(a))) score += 25;
