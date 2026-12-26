@@ -32,10 +32,10 @@ Leia este arquivo, `README.md`, `docs/DECISOES-E-LACUNAS.md` e `docs/MIDIA.md` a
 - Audite os **897 IDs**, nomes, músculos, equipamentos, instruções e mídia em cada lote. CSV, catálogo da v15 e SQLite devem bater.
 - Preserve os **4 GIFs originais aprovados** (Rosca com halteres, Prensa de pernas, Tríceps na polia, Puxada na polia com pegada aberta — 6 arquivos com variantes em dois exercícios). Eles estão extraídos byte a byte em `assets/originals/gifs/`.
 - Para novos GIFs, priorize mídia da internet **com permissão de uso comprovada** e integração offline. Registre por exercício: URL, licença, atribuição, restrições comerciais, correspondência com o movimento, caminho e SHA-256.
-- Não compre acervos nem gaste créditos sem autorização explícita. Não invente acesso ao ChatGPT/Nano Banana. O MCP `imagegen` existe, mas é outro provedor e não foi usado.
+- Não compre acervos nem gaste créditos sem autorização explícita. Para geração de imagens, o responsável autorizou (26/12/2026) usar **ChatGPT e Nano Banana (Gemini)** pelo navegador autenticado; sempre que precisar gerar imagem, use essas ferramentas, e não outros geradores (como o MCP `imagegen`) sem autorização explícita.
 - **Licença de código não é licença de imagem.** `free-exercise-db` tem dados sob Unlicense, mas o próprio README exclui as imagens; `hasaneyldrm/exercises-dataset` tem mídia © Gym visual. Nenhum dos dois foi baixado para o projeto.
 - Não use GIFs genéricos para exercícios diferentes. Corrija vínculos, enquadramento, proporção e arquivos corrompidos.
-- Se não houver mídia adequada, produza animação 2D quadro a quadro com Blender MCP/Grease Pencil (ou ChatGPT/Nano Banana quando autorizado): ilustração anatômica humana cinza, músculos ativos vermelhos, secundários laranja, fundo claro, sem roupa nem detalhes íntimos, equipamento correto, movimento contínuo. Não renderize personagens 3D no lugar dos GIFs.
+- Se não houver mídia adequada, produza animação 2D quadro a quadro com Blender MCP/Grease Pencil (ou ChatGPT/Nano Banana pelo navegador, preferência autorizada pelo responsável): ilustração anatômica humana cinza, músculos ativos vermelhos, secundários laranja, fundo claro, sem roupa nem detalhes íntimos, equipamento correto, movimento contínuo. Não renderize personagens 3D no lugar dos GIFs.
 - Confira visualmente início, meio e fim (movimento, equipamento, músculos). Valide decodificação, dimensões e número de quadros. Traduza integralmente para PT-BR sem inventar instruções. Identifique revisão profissional pendente.
 - O CSV individual de controle é `data/controle-897.csv` (15 colunas: ID, status, origem, licença, atribuição, restrições, arquivo, SHA-256, correspondência, revisão, pendências). O original recebido fica em `sources/original/`.
 - Trabalhe em lotes até cobertura real de 897, relatando bloqueios. Estado atual: 4 exercícios com GIF aprovado, 893 pendentes; rascunho Grease Pencil `Arm_Circles` fora do HTML.
@@ -65,7 +65,7 @@ Leia este arquivo, `README.md`, `docs/DECISOES-E-LACUNAS.md` e `docs/MIDIA.md` a
 - Use Blender MCP efetivamente para produção/edição 2D com Grease Pencil, composição e exportação de quadros. Script de referência: `blender/arm_circles_draft.py` (Grease Pencil v3: `bpy.data.materials.create_gpencil_data`, `layer.use_lights=False`, `fill_id` único por preenchimento, câmera ortográfica em XZ).
 - O addon permite executar Python arbitrário no Blender; mantenha o listener em loopback e salve o trabalho antes de operações destrutivas. Evite remover datablocks de Grease Pencil em uso; causou fechamento do Blender durante sondas iniciais.
 - OpenPencil serve para revisar o design existente, não para substituí-lo indiscriminadamente. Nesta etapa o app não estava conectado; a revisão de design pelo OpenPencil continua pendente. Não inicie o app à força quando a ferramenta pedir intervenção do usuário.
-- ChatGPT/Nano Banana só com acesso real e autorização de créditos; não há integração configurada nesta etapa.
+- ChatGPT e Nano Banana (Gemini) estão acessíveis logados pelo navegador do OpenCode (testado em 26/12/2026), com autorização do responsável para gerar imagens; sempre preferi-los para geração de imagem.
 - Preserve checkpoints: commits pequenos, relatórios e CSV atualizados; peça decisão apenas em bloqueios essenciais.
 
 ## 8. Critério de conclusão
