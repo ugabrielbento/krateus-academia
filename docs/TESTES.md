@@ -72,8 +72,22 @@ Geradas capturas sem relógio falso, offline: `reports/shots/desktop-home.png`, 
 - Não há teste humano de acessibilidade (leitores de tela, contraste em todos os temas) nem revisão profissional de anatomia/instruções.
 - Os 893 exercícios sem animação não têm GIF para testar; o rascunho Grease Pencil não está integrado.
 
-## Atualização v21 (26/12/2026) — troca de exercício
+## Atualização v21 (26/12/2026) — troca de exercício, entrada de carga/repetições e apagar histórico
 
 - `node scripts/build-v21.mjs`: build offline v21 gerado.
 - `node --test tests/engine-v21.test.mjs`: 14/14 PASS (alternativas atuais, filtros de equipamento/limitação, fallback e cobertura dos planos).
-- `node tests/e2e-v21.mjs`: 16/16 PASS em Chrome real (troca antes da 1ª série, persistência, resumo e ausência de alternativa compatível).
+- `node tests/e2e-v21.mjs`: 18/18 PASS em Chrome real (troca antes da 1ª série, persistência, resumo, ausência de alternativa compatível, chips de carga, grade 1–30 com histórico pré-indicado e apagar histórico com confirmação).
+
+## Atualização v21 (26/12/2026) — conta local, onboarding, início por dia selecionado e Kettlebells 2D
+
+- `node scripts/build-v21.mjs`: PASS; `dist/KRATEUS-FIT-v21.html` com 77.835.497 bytes, `catalogCount: 743`, `totalGifExercises: 743`, `internetGifCount: 740`, `overriddenApprovedCount: 1`, `internetGifMissing: 0`.
+- `node tests/engine-v21.test.mjs`: 14/14 PASS; o caso novo cobre `planFromOnboarding` (mulher/glúteos → divisão feminina + ênfase; homem → divisão masculina; mulher/emagrecer → divisão feminina sem ênfase; fallback determinístico).
+- `node tests/e2e-v21.mjs`: 18/18 PASS em Chrome real. Casos novos/atualizados:
+  - conta local por CPF (validação de CPF, senha mínima, confirmação, hash SHA-256 sem senha em texto puro), onboarding mulher/glúteos, plano no calendário, início de treino em dia futuro selecionado, Sair, login com CPF formatado, sessão retomada e persistência após recarregar; mobile 390×844 sem overflow em cadastro/onboarding;
+  - conta local por e-mail e por usuário (login sem diferenciar maiúsculas); no perfil homem o objetivo “Glúteos e pernas em destaque” fica oculto e o objetivo volta para “Ganhar massa muscular”;
+  - cabeçalho sem `#anatMale/#anatFemale/.anatomy-seg`; `anatomyModel` segue o perfil e não muda ao ajustar a divisão para feminina;
+  - futuro previsto e descanso opcional escolhido exibem “Iniciar treino”; escolher sugestão de descanso não inicia sozinho;
+  - biblioteca: Kettlebell Halo (480×480), Halo with Overhead Extension (352×352) e Overhead Triceps Extension (352×352) carregam GIF 2D em `data:image/gif` e os cartões não exibem brickgym/vídeo 3D.
+- Manifesto `data/gifs-internet.json`: `internetVideoGif: 0`, `internet2dGif: 3`; CSV atualizado nas 3 linhas Kettlebell.
+- Capturas de revisão visual em `reports/v21-auth/` (criar conta, onboarding desktop/mobile, calendário mulher/homem, dia selecionado, execução, login), sem erros de console.
+- Limitações: conta local única por navegador, sem backend, sem recuperação de senha e sem sincronização; o teste de autenticação usa Web Crypto (`crypto.subtle`) do Chrome/Edge offline. O Kettlebell Halo da ExerciseGIF tem marca-d'água (licença comercial não adquirida) e as ilustrações PasteLift não declaram licença de imagem; ambos ficam para uso local acadêmico sem redistribuição.

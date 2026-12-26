@@ -43,6 +43,11 @@ Expected: FAIL porque `#repsGrid`/`#loadChips` ainda não existem e `#load` não
     - `completeSetAction`: ao registrar/corrigir, salvar `state.lastReps[ex.exerciseId] = reps`.
     - `renderExecution`: editar mostra valores salvos; nova série pré-preenche carga com `lastLoad` (texto vírgula) e `#reps`/grade com `lastReps`; renderizar `#loadChips` (última carga + presets, ativo pelo valor atual) e grade 1–30 com `aria-pressed`; atualizar hint/placeholder.
     - `bindExecution`: clique em chip preenche `#load` e sincroniza ativo; input em `#load` sincroniza chip ativo; delegação em `#repsGrid` grava `#reps` e alterna `active`/`aria-pressed`; `applySuggestion` preenche carga e foca a repetição selecionada/primeiro botão.
+- [ ] **Step 3b: Apagar histórico com confirmação**
+  - `renderProgress` adiciona seção "Apagar histórico" com botão, confirmação "Sim, apagar histórico" e cancelar.
+  - `clearTrainingHistory` limpa `sessions`, `cycles`, `programStart`, `nextCycleSettings`, `activeSessionId`, `xp`, `lastLoads`, `lastReps`, `legacyLog`, `legacyMarks`, `restChoices`; preserva `auth`, `profile`, `imc` e ajustes do plano; salva, fecha o diálogo, redesenha e mostra toast.
+  - E2E cobre cancelar, confirmar e persistência após recarga.
+
 - [ ] **Step 4: Build + unidade + E2E verdes**
 
 Run: `node scripts/build-v21.mjs; node --test tests/engine-v21.test.mjs; node tests/e2e-v21.mjs`

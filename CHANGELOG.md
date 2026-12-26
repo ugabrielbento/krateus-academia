@@ -5,24 +5,34 @@
 ### Adicionado
 
 - Catálogo ativo filtrado para **musculação de academia + alongamentos**: 743 exercícios (Força 584, Levantamento básico 38, Alongamento 121). Removidos 154 (Aeróbico 35, Pliometria 63, Provas de força 21, Levantamento olímpico 35) via `KEEP_CATEGORIES` no build, sem editar a v20.
-- **743 de 743 exercícios ativos com GIF**: 431 Gym visual (internet), 3 brickgym (vídeos 3D convertidos: Kettlebell Halo e variações), 3 originais aprovados e 306 montados do par de fotos inicial/final do free-exercise-db (com fallback vetorial descartado do catálogo ativo).
+- **743 de 743 exercícios ativos com GIF de execução 2D**: 431 Gym visual (internet), 3 GIFs 2D da internet (Kettlebell Halo animado da ExerciseGIF, 480×480 com marca-d'água; Kettlebell Halo with Overhead Extension e Kettlebell Overhead Triceps Extension em ilustração 2D de 2 quadros do PasteLift, 352×352), 3 originais aprovados e 306 montados do par de fotos inicial/final do free-exercise-db (com fallback vetorial descartado do catálogo ativo). Nenhum GIF/vídeo 3D de execução no catálogo ativo.
 - `scripts/fetch-missing-gifs.mjs` (pares de fotos → GIF 180×180) e `scripts/make-fallback-gifs.mjs` (fallback vetorial, hoje fora do catálogo ativo); `data/gifs-internet.json` consolidado.
 - Planos **masculino e feminino diferentes**: feminino com 3 dias de glúteos/membros inferiores (glúteos/posteriores, quadríceps/panturrilhas, glúteos/abdômen) e 2 de superiores (costas/bíceps; peito/ombros/tríceps); masculino com 3 superiores e 2 inferiores. Ênfase opcional em glúteos para mulheres.
 - Descanso **opcional** no sábado/domingo: sugestões dos 5 treinos, escolha antecipada (`restChoices`), início no dia; sem escolha continua descanso e não vira falta. Estado aditivo na chave `kfsetsV8`.
+- **Conta local offline + login**: primeiro acesso cria conta com CPF (validado), usuário ou e-mail + senha (mínimo 6 caracteres, hash SHA-256 com salt); depois é possível sair e entrar novamente mantendo dados e sessão em andamento. Conta local única por navegador, sem backend; estado aditivo em `kfsetsV8` (schema 21), com estados antigos sem `auth` mantidos abertos como legado.
+- **Onboarding rápido e plano semanal determinístico**: tela inicial pergunta homem/mulher, objetivo, nível e local; `KrateusEngine.planFromOnboarding` cruza as respostas com regras fixas (sem IA), define divisão, nível, equipamento, ênfase e modelo anatômico, e leva ao calendário. Objetivo “Glúteos e pernas em destaque” fica disponível só para o perfil mulher.
+- **Iniciar treino pelo dia selecionado**: botão “Iniciar treino” aparece para hoje e futuros previstos/disponíveis ao selecionar a data no calendário; descanso opcional escolhe o treino sugerido e só inicia no clique de “Iniciar treino”.
+- **Cabeçalho sem Anatomia Masculino/Feminino**: seletor removido; `anatomyModel` deriva do gênero do cadastro/perfil e não muda ao ajustar a divisão em “Ajustar plano”.
+- **Kettlebells em 2D**: os 3 GIFs de vídeos 3D do brickgym foram substituídos por mídia 2D (ExerciseGIF e PasteLift); créditos no rodapé da biblioteca, manifesto e CSV.
 - Troca de exercício na sessão (qualquer exercício, antes da primeira série): até 2 alternativas atuais do mesmo músculo/função, de preferência com outro equipamento, respeitando limitações e modo do plano; histórico registra o original ("Trocado: ...").
-- Testes novos/atualizados: descanso opcional, remoção de rótulos, divisão feminina, biblioteca 743.
+- Entrada prática de carga e repetições: carga digitável para valores quebrados + chips de um toque (última carga e presets de 1 a 100 kg), repetições em grade de botões 1–30, histórico por exercício pré-indicado (`lastReps`) e botão "Apagar histórico" em Progresso com confirmação em duas etapas (remove treinos, cargas, repetições e XP; preserva conta, IMC e plano).
+- Testes novos/atualizados: conta local/CPF/e-mail/usuário, onboarding mulher/homem, início em dia selecionado, descanso opcional, remoção de rótulos e do seletor de anatomia, biblioteca 743 com Kettlebells 2D.
 
 ### Alterado
 
 - `Leg_Press` trocado pelo GIF da internet (`sled 45° leg press`) para corrigir o joelho afundando no fim; original preservado localmente, fora do app.
 - Removidos da interface os rótulos “Animação 2D”, “Demonstração 2D da internet”, “revisão técnica pendente” e “GIF disponível”; legendas de GIF removidas; crédito permanece no rodapé/CSV/manifesto.
+- Descanso opcional não inicia mais sozinho ao clicar na sugestão: escolhe o treino e exibe “Iniciar treino”. Datas futuras selecionadas agora podem iniciar o treino; datas passadas sem treino continuam sem início.
 - `build-v21.mjs` deixa de embutir exercícios/mídias removidos; relatório informa `sourceCatalogCount`, `catalogCount`, `removedCatalogCount` e `removedByCategory`.
-- `data/controle-897.csv`: 154 linhas marcadas como “Removido do catálogo” (fora da musculação); 743 ativas com GIF.
+- `data/controle-897.csv`: 154 linhas marcadas como “Removido do catálogo” (fora da musculação); 743 ativas com GIF; 3 linhas Kettlebell atualizadas para mídia 2D.
+- Rodapé da biblioteca credita © Gym visual, © ExerciseGIF e © PasteLift; manifesto (`data/gifs-internet.json`) zera `internetVideoGif` e registra `internet2dGif: 3`.
 
 ### Pendente / bloqueado
 
 - 306 GIFs ativos ainda são pares de fotos inicial/final (free-exercise-db) alternadas em 2 quadros, não animações contínuas; revisão profissional pendente.
-- GPT Image/Nano Banana não estavam acessíveis (imagegen MCP sem DNS; ChatGPT/Gemini exigem login; Blender MCP desconectado e sem gerador de imagem); os 3 fallbacks restantes foram trocados por vídeos 3D do brickgym convertidos para GIF.
+- GPT Image/Nano Banana não estavam acessíveis (imagegen MCP sem DNS; ChatGPT/Gemini exigem login; Blender MCP desconectado e sem gerador de imagem); os Kettlebells passaram a usar mídia 2D da internet em vez de geração por IA.
+- Kettlebell Halo (ExerciseGIF): GIF 2D com marca-d'água, licença comercial não adquirida, uso local acadêmico. Halo with Overhead Extension e Overhead Triceps Extension (PasteLift): ilustração 2D em 2 quadros, licença de imagem não declarada na página; confirmar antes de publicar.
+- Login/conta é local e offline (sem servidor): uma conta por navegador, sem recuperação de senha por e-mail e sem sincronização entre dispositivos. O visualizador anatômico 3D estático continua separado; as demonstrações de execução são todas 2D.
 - OpenPencil e arquivos v17+ (anteriores à v20) continuam não confirmados.
 
 ## [v21 + galeria 3D/GIFs] — 2026-12-26
