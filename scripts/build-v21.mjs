@@ -38,6 +38,10 @@ if (!faviconSvg.startsWith('<svg')) { console.error('ABORTADO: favicon SVG invá
 const faviconUri = 'data:image/svg+xml,' + encodeURIComponent(faviconSvg).replace(/'/g, '%27').replace(/"/g, '%22');
 const favicon32Uri = 'data:image/png;base64,' + fs.readFileSync(p('assets/brand/favicon-32.png')).toString('base64');
 const appleTouchUri = 'data:image/png;base64,' + fs.readFileSync(p('assets/brand/apple-touch-icon.png')).toString('base64');
+const iconUris = {};
+for (const [key, file] of Object.entries({ NAV_HOME: 'nav-home', NAV_LIBRARY: 'nav-library', NAV_ANATOMY: 'nav-anatomy', NAV_IMC: 'nav-imc', NAV_PROFILE: 'nav-profile', NAV_TEACHER: 'nav-teacher', NAV_ADMIN: 'nav-admin', SOUND: 'icon-sound' })) {
+  iconUris[key] = 'data:image/webp;base64,' + fs.readFileSync(p(`assets/brand/ui/${file}.webp`)).toString('base64');
+}
 
 // --- CSS base da v20 (identidade visual e anatomia) ---
 const v20Css = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map(m => m[1]).join('\n');
@@ -176,6 +180,7 @@ let output = template
   .replace('/*__LIBRARY__*/', () => libraryJs)
   .replace('/*__TITLES__*/', () => titlesJs)
   .replace('/*__APP__*/', () => appJs);
+for (const [key, uri] of Object.entries(iconUris)) output = output.replace(`/*__ICON_${key}__*/`, () => uri);
 const leftover = output.match(/\/\*__[A-Z0-9_]+__\*\//);
 if (leftover) { console.error('ABORTADO: placeholder não substituído: ' + leftover[0]); process.exit(1); }
 fs.mkdirSync(p('dist'), { recursive: true });
