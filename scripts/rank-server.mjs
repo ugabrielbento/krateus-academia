@@ -9,11 +9,19 @@ import crypto from 'node:crypto';
 import vm from 'node:vm';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { promisify } from 'node:util';
 
 const ROOT_DEFAULT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DECAY_PER_DAY = 20;
-const MAX_BODY = 20 * 1024;
+const MAX_BODY = 64 * 1024;
 const MAX_XP = 10_000_000;
+const MAX_EVENTS = 200;
+const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const AUTH_RATE_LIMIT = 60;
+const SYNC_RATE_LIMIT = 120;
+const AUTH_RATE_WINDOW_MS = 60_000;
+const CHEST_EVENT_XP = { 'chest:w1': 50, 'chest:w2': 75, 'chest:w3': 100, 'chest:w4': 150 };
+const scryptAsync = promisify(crypto.scrypt);
 const faviconTypes = {
   '/favicon.ico': ['favicon.ico', 'image/x-icon'],
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
@@ -62,11 +70,22 @@ function readSecret(rootDir, explicit, dataDir = null) {
   return generated;
 }
 
-function hashPassword(password, salt) {
-  return crypto.scryptSync(String(password), salt, 64).toString('hex');
+async function hashPassword(password, salt) {
+  return (await scryptAsync(String(password), salt, 64)).toString('hex');
+}
+function validateXpEvent(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = typeof raw.id === 'string' ? raw.id : '';
+  const xp = Number(raw.xp);
+  if (!Number.isInteger(xp) || !/^[A-Za-z0-9:._-]{3,160}$/.test(id)) return null;
+  if (Object.prototype.hasOwnProperty.call(CHEST_EVENT_XP, id)) return CHEST_EVENT_XP[id] === xp ? { id, xp } : null;
+  if (id.startsWith('chest:')) return null;
+  if (id.startsWith('set:')) return xp === 10 && /^set:s[A-Za-z0-9_-]+:\d+:\d+$/.test(id) ? { id, xp } : null;
+  if (id.startsWith('bonus:')) return xp === 20 && /^bonus:s[A-Za-z0-9_-]+$/.test(id) ? { id, xp } : null;
+  return null;
 }
 
-export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath = null, secret = null, dateProvider = null, rootDir = ROOT_DEFAULT, dataDir = null, adminLogin = null, adminPassword = null, adminName = null, adminSurname = null } = {}) {
+export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath = null, secret = null, dateProvider = null, rootDir = ROOT_DEFAULT, dataDir = null, adminLogin = null, adminPassword = null, adminName = null, adminSurname = null, tokenTtlMs = TOKEN_TTL_MS, authRateLimit = AUTH_RATE_LIMIT } = {}) {
   const root = path.resolve(rootDir);
   const dataDirectory = dataDir || process.env.DATA_DIR || path.join(root, 'data');
   const titles = loadTitles(root);
@@ -84,6 +103,7 @@ export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath 
     password_hash TEXT NOT NULL,
     password_salt TEXT NOT NULL,
     token_hash TEXT,
+    token_expires_at TEXT,
     xp INTEGER NOT NULL DEFAULT 0,
     rank_score INTEGER NOT NULL DEFAULT 0,
     streak INTEGER NOT NULL DEFAULT 0,
@@ -93,19 +113,32 @@ export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath 
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS xp_events (
+    user_id INTEGER NOT NULL,
+    event_id TEXT NOT NULL,
+    xp INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, event_id)
+  )`);
   const userCols = db.prepare('PRAGMA table_info(users)').all();
   if (!userCols.some(c => c.name === 'role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'student'");
+  if (!userCols.some(c => c.name === 'token_expires_at')) db.exec('ALTER TABLE users ADD COLUMN token_expires_at TEXT');
   const q = {
     byCpf: db.prepare('SELECT * FROM users WHERE cpf_hash = ?'),
     byToken: db.prepare('SELECT * FROM users WHERE token_hash = ?'),
     byId: db.prepare('SELECT * FROM users WHERE id = ?'),
     all: db.prepare('SELECT * FROM users'),
     insert: db.prepare(`INSERT INTO users (cpf_hash, name, surname, password_hash, password_salt, token_hash, role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
-    token: db.prepare('UPDATE users SET token_hash = ?, updated_at = ? WHERE id = ?'),
+    token: db.prepare('UPDATE users SET token_hash = ?, token_expires_at = ?, updated_at = ? WHERE id = ?'),
+    logout: db.prepare('UPDATE users SET token_hash = NULL, token_expires_at = NULL, updated_at = ? WHERE id = ?'),
     sync: db.prepare('UPDATE users SET name = ?, surname = ?, xp = ?, rank_score = ?, streak = ?, equipped_title = ?, last_active_date = ?, updated_at = ? WHERE id = ?'),
     reset: db.prepare('UPDATE users SET name = ?, surname = ?, xp = 0, rank_score = 0, streak = 0, equipped_title = NULL, last_active_date = NULL, updated_at = ? WHERE id = ?'),
     setRole: db.prepare('UPDATE users SET role = ?, updated_at = ? WHERE id = ?'),
     setPassword: db.prepare('UPDATE users SET password_hash = ?, password_salt = ?, updated_at = ? WHERE id = ?'),
+    demoteAdmins: db.prepare("UPDATE users SET role = 'student', token_hash = NULL, token_expires_at = NULL, updated_at = ? WHERE role = 'admin' AND cpf_hash <> ?"),
+    demoteAllAdmins: db.prepare("UPDATE users SET role = 'student', token_hash = NULL, token_expires_at = NULL, updated_at = ? WHERE role = 'admin'"),
+    insertEvent: db.prepare('INSERT OR IGNORE INTO xp_events (user_id, event_id, xp, created_at) VALUES (?, ?, ?, ?)'),
+    clearEvents: db.prepare('DELETE FROM xp_events WHERE user_id = ?'),
   };
 
   // Conta staff/administrador configurada por ambiente (ou opções de teste). Nunca há CPF em texto puro.
@@ -119,9 +152,13 @@ export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath 
     const aName = validName(adminName ?? process.env.KRATEUS_ADMIN_NAME ?? 'Administrador') || 'Administrador';
     const aSurname = validName(adminSurname ?? process.env.KRATEUS_ADMIN_SURNAME ?? 'Krateus') || 'Krateus';
     const now = new Date().toISOString(); const salt = crypto.randomBytes(16).toString('hex');
+    const adminPasswordHash = await hashPassword(envAdminPass, salt);
     const existingAdmin = q.byCpf.get(adminHash);
-    if (!existingAdmin) q.insert.run(adminHash, aName, aSurname, hashPassword(envAdminPass, salt), salt, null, 'admin', now, now);
-    else { q.setRole.run('admin', now, existingAdmin.id); q.setPassword.run(hashPassword(envAdminPass, salt), salt, now, existingAdmin.id); }
+    if (!existingAdmin) q.insert.run(adminHash, aName, aSurname, adminPasswordHash, salt, null, 'admin', now, now);
+    else { q.setRole.run('admin', now, existingAdmin.id); q.setPassword.run(adminPasswordHash, salt, now, existingAdmin.id); }
+    q.demoteAdmins.run(now, adminHash);
+  } else {
+    q.demoteAllAdmins.run(new Date().toISOString());
   }
 
   function effective(user, today) {
@@ -153,12 +190,32 @@ export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath 
   function bearer(req) { const h = String(req.headers.authorization || ''); const m = /^Bearer\s+([a-f0-9]{32,128})$/i.exec(h); return m ? m[1] : null; }
   function authUser(req) {
     const token = bearer(req); if (!token) return null;
-    return q.byToken.get(sha256(token)) || null;
+    const user = q.byToken.get(sha256(token));
+    if (!user || !user.token_expires_at || Date.parse(user.token_expires_at) <= Date.now()) return null;
+    return user;
   }
   function issueToken(user) {
     const token = crypto.randomBytes(32).toString('hex');
-    q.token.run(sha256(token), new Date().toISOString(), user.id);
+    const nowMs = Date.now();
+    q.token.run(sha256(token), new Date(nowMs + tokenTtlMs).toISOString(), new Date(nowMs).toISOString(), user.id);
     return token;
+  }
+  const authBuckets = new Map();
+  function authAllowed(req, scope, limit = authRateLimit) {
+    if (authRateLimit <= 0) return true;
+    const ip = req.socket?.remoteAddress || 'local';
+    const key = scope + '|' + ip;
+    const now = Date.now();
+    let bucket = authBuckets.get(key);
+    if (!bucket || bucket.resetAt <= now) { bucket = { count: 0, resetAt: now + AUTH_RATE_WINDOW_MS }; authBuckets.set(key, bucket); }
+    bucket.count++;
+    if (authBuckets.size > 2000) { for (const [k, v] of authBuckets) if (v.resetAt <= now) authBuckets.delete(k); }
+    return bucket.count <= limit;
+  }
+  function authLimited(res, req, scope, limit = authRateLimit) {
+    if (authAllowed(req, scope, limit)) return false;
+    send(res, 429, { error: 'Muitas tentativas. Aguarde um minuto e tente novamente.' }, { 'Retry-After': '60' });
+    return true;
   }
   function send(res, status, data, extra = {}) {
     const body = JSON.stringify(data);
@@ -188,37 +245,47 @@ export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath 
         return send(res, 200, { ok: true, date: todayFrom(dateProvider), decayPerDay: DECAY_PER_DAY });
       }
       if (url.pathname === '/api/register' && req.method === 'POST') {
+        if (authLimited(res, req, 'register')) return;
         const body = await readJson(req); const v = validateRegistration(body); if (v.error) return send(res, 400, { error: v.error });
         const hash = cpfHash(v.cpf);
         if (q.byCpf.get(hash)) return send(res, 409, { error: 'Já existe uma conta com este CPF. Entre com CPF e senha.' });
         const salt = crypto.randomBytes(16).toString('hex'); const now = new Date().toISOString();
         const token = crypto.randomBytes(32).toString('hex');
-        const info = q.insert.run(hash, v.name, v.surname, hashPassword(v.password, salt), salt, sha256(token), 'student', now, now);
+        const passwordHash = await hashPassword(v.password, salt);
+        const info = q.insert.run(hash, v.name, v.surname, passwordHash, salt, sha256(token), 'student', now, now);
         const user = q.byId.get(Number(info.lastInsertRowid));
+        q.token.run(sha256(token), new Date(Date.now() + tokenTtlMs).toISOString(), now, user.id);
         return send(res, 201, { token, profile: publicProfile(user, todayFrom(dateProvider)) });
       }
       if (url.pathname === '/api/login' && req.method === 'POST') {
+        if (authLimited(res, req, 'login')) return;
         const body = await readJson(req); const cpf = onlyDigits(body.cpf); const password = String(body.password ?? '');
         if (!isValidCpf(cpf) || !password) return send(res, 401, { error: 'CPF ou senha inválidos.' });
         const user = q.byCpf.get(cpfHash(cpf));
         const expected = user ? Buffer.from(user.password_hash, 'hex') : Buffer.alloc(64);
-        const actual = Buffer.from(hashPassword(password, user ? user.password_salt : '00000000000000000000000000000000'), 'hex');
+        const actual = Buffer.from(await hashPassword(password, user ? user.password_salt : '00000000000000000000000000000000'), 'hex');
         if (!user || expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return send(res, 401, { error: 'CPF ou senha inválidos.' });
         const token = issueToken(user);
         return send(res, 200, { token, profile: publicProfile(user, todayFrom(dateProvider)) });
       }
       if (url.pathname === '/api/admin/login' && req.method === 'POST') {
         if (!adminHash) return send(res, 401, { error: 'Login administrativo não configurado.' });
+        if (authLimited(res, req, 'admin-login')) return;
         const body = await readJson(req); const loginRaw = String(body.login ?? '').trim(); const password = String(body.password ?? '');
         let candidateHash = null;
         if (adminIsCpf) { const d = onlyDigits(loginRaw); if (isValidCpf(d)) candidateHash = cpfHash(d); }
         else if (loginRaw) candidateHash = adminHmac(loginRaw.toLowerCase());
         const user = candidateHash === adminHash ? q.byCpf.get(adminHash) : null;
         const expected = user ? Buffer.from(user.password_hash, 'hex') : Buffer.alloc(64);
-        const actual = Buffer.from(hashPassword(password, user ? user.password_salt : '00000000000000000000000000000000'), 'hex');
+        const actual = Buffer.from(await hashPassword(password, user ? user.password_salt : '00000000000000000000000000000000'), 'hex');
         if (!user || (user.role || 'student') !== 'admin' || expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return send(res, 401, { error: 'Login ou senha administrativa inválidos.' });
         const token = issueToken(user);
         return send(res, 200, { token, profile: publicProfile(user, todayFrom(dateProvider)) });
+      }
+      if (url.pathname === '/api/logout' && req.method === 'POST') {
+        const me = authUser(req);
+        if (me) q.logout.run(new Date().toISOString(), me.id);
+        return send(res, 200, { ok: true });
       }
       if (url.pathname.startsWith('/api/admin/')) {
         const me = authUser(req); if (!me) return send(res, 401, { error: 'Sessão expirada. Entre novamente com a conta administrativa.' });
@@ -241,34 +308,64 @@ export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath 
         return send(res, 404, { error: 'Rota administrativa não encontrada.' });
       }
       if (url.pathname === '/api/sync' && req.method === 'POST') {
+        if (authLimited(res, req, 'sync', SYNC_RATE_LIMIT)) return;
         const user = authUser(req); if (!user) return send(res, 401, { error: 'Sessão expirada. Entre novamente com CPF e senha.' });
         const body = await readJson(req);
         const name = validName(body.name); const surname = validName(body.surname);
         if (!name || !surname) return send(res, 400, { error: 'Nome e sobrenome precisam ter de 2 a 40 letras.' });
-        const incomingXp = Number(body.xp); const incomingStreak = Number(body.streak);
-        if (!Number.isInteger(incomingXp) || incomingXp < 0 || incomingXp > MAX_XP) return send(res, 400, { error: 'XP inválido.' });
+        const incomingStreak = Number(body.streak);
         if (!Number.isInteger(incomingStreak) || incomingStreak < 0 || incomingStreak > 10000) return send(res, 400, { error: 'Ofensiva inválida.' });
+        const rawEvents = body.events == null ? [] : body.events;
+        if (!Array.isArray(rawEvents) || rawEvents.length > MAX_EVENTS) return send(res, 400, { error: 'Lista de eventos de XP inválida.' });
+        const events = [];
+        for (const raw of rawEvents) {
+          const ev = validateXpEvent(raw);
+          if (!ev) return send(res, 400, { error: 'Evento de XP inválido.' });
+          events.push(ev);
+        }
         const today = todayFrom(dateProvider);
-        // “Apagar histórico” zera o XP local; o servidor zera ranking, ofensiva e título para os títulos voltarem a ficar bloqueados.
+        const nowIso = new Date().toISOString();
+        // “Apagar histórico” zera o XP local; o servidor zera ranking, ofensiva, título e eventos de XP.
         if (body.reset === true) {
-          q.reset.run(name, surname, new Date().toISOString(), user.id);
+          db.exec('BEGIN IMMEDIATE');
+          try {
+            q.reset.run(name, surname, nowIso, user.id);
+            q.clearEvents.run(user.id);
+            db.exec('COMMIT');
+          } catch (err) {
+            try { db.exec('ROLLBACK'); } catch { /* sem transação ativa */ }
+            throw err;
+          }
           const zeroed = q.byId.get(user.id);
-          return send(res, 200, { profile: publicProfile(zeroed, today) });
+          return send(res, 200, { profile: publicProfile(zeroed, today), appliedEvents: [] });
         }
-        const nextXp = Math.max(Number(user.xp || 0), incomingXp);
         let equipped = body.equippedTitle == null || body.equippedTitle === '' ? null : String(body.equippedTitle);
-        if (equipped) {
-          const title = titles.titleById(equipped);
-          if (!title || nextXp < title.xpMin) return send(res, 400, { error: 'Título ainda não desbloqueado.' });
-        }
+        let delta = 0;
         let xp = Number(user.xp || 0), score = Number(user.rank_score || 0), last = user.last_active_date || null;
-        if (incomingXp > xp) {
-          if (last) score = Math.max(0, score - Math.max(0, diffDays(last, today) - 1) * DECAY_PER_DAY);
-          score += incomingXp - xp; xp = incomingXp; last = today;
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          for (const ev of events) {
+            const info = q.insertEvent.run(user.id, ev.id, ev.xp, nowIso);
+            if (info.changes) delta += ev.xp;
+          }
+          const nextXp = xp + delta;
+          if (nextXp > MAX_XP) { db.exec('ROLLBACK'); return send(res, 400, { error: 'XP inválido.' }); }
+          if (equipped) {
+            const title = titles.titleById(equipped);
+            if (!title || nextXp < title.xpMin) { db.exec('ROLLBACK'); return send(res, 400, { error: 'Título ainda não desbloqueado.' }); }
+          }
+          if (delta > 0) {
+            if (last) score = Math.max(0, score - Math.max(0, diffDays(last, today) - 1) * DECAY_PER_DAY);
+            score += delta; xp = nextXp; last = today;
+          }
+          q.sync.run(name, surname, xp, score, incomingStreak, equipped, last, nowIso, user.id);
+          db.exec('COMMIT');
+        } catch (err) {
+          try { db.exec('ROLLBACK'); } catch { /* sem transação ativa */ }
+          throw err;
         }
-        q.sync.run(name, surname, xp, score, incomingStreak, equipped, last, new Date().toISOString(), user.id);
         const updated = q.byId.get(user.id);
-        return send(res, 200, { profile: publicProfile(updated, today) });
+        return send(res, 200, { profile: publicProfile(updated, today), appliedEvents: events.map(e => e.id) });
       }
       if (url.pathname === '/api/ranking' && req.method === 'GET') {
         const me = authUser(req); const today = todayFrom(dateProvider);

@@ -58,8 +58,9 @@ Leia este arquivo, `README.md`, `docs/DECISOES-E-LACUNAS.md` e `docs/MIDIA.md` a
 - Preserve outros repositórios; nunca altere projetos existentes nem exponha segredos/tokens em logs, commits ou documentação. Senhas administrativas reais só existem em variáveis de ambiente do servidor, nunca em arquivos versionados.
 - Use Git LFS apenas quando necessário e autorizado. Verifique a visibilidade pública e o conteúdo versionado antes do push e informe URL, branch e commit.
 - Código e documentação sob licença MIT (`LICENSE`); dados do catálogo derivados de `free-exercise-db` sob Unlicense; mídias de terceiros continuam fora do Git e não são cobertas pela licença.
-- GitHub Pages publica o próprio app KRATEUS FIT em `https://ugabrielbento.github.io/krateus-academia/` a partir da branch `gh-pages` (build `deploy/static`), por decisão explícita do responsável; essa branch contém o HTML único com mídias de terceiros e não deve ser mesclada na `main`. A API Node não roda no Pages (ranking online/painel online ficam indisponíveis lá); a `main` continua sem HTML/mídia embutida.
 - GitHub não permite impedir clone/download de um repositório público: quem pode ver o código pode baixá-lo. Se o código precisar ficar oculto, use repositório privado e publique o site em um repositório público separado só com os arquivos do site.
+- O app completo com mídias de terceiros roda somente localmente; não publicar HTML com mídias no GitHub Pages. A antiga branch `gh-pages` foi removida e o GitHub Pages foi desativado; a `main` contém só código, testes, docs e metadados.
+- Servidor local: XP só aumenta por eventos idempotentes (`/api/sync` → `events`), tokens expiram em 30 dias e `/api/logout` revoga, há rate limit nas rotas de login/registro/sync, `scrypt` é assíncrono e admin configurado por ambiente rebaixa admins antigos. Não voltar a aceitar `xp` solto do cliente.
 
 ## 7. MCPs, Blender, OpenPencil e IA
 

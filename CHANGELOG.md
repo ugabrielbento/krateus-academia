@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## [Segurança do servidor, XP por eventos, limpeza do Pages e senha protegida] — 2026-12-27
+
+### Segurança e servidor
+
+- `/api/sync` deixou de confiar no `xp` enviado pelo cliente: o XP só sobe por eventos idempotentes gravados em `xp_events` (`set:s...:i:j` +10, `bonus:s...` +20, `chest:w1..w4` +50/+75/+100/+150); eventos repetidos não somam, valores errados são recusados (400) e `reset` limpa XP, ranking, título e eventos. O app envia os eventos pendentes e só os remove após confirmação do servidor.
+- Tokens de sessão expiram em 30 dias; `/api/logout` revoga o token no servidor e o app limpa o token local ao sair. Senhas usam `scrypt` assíncrono; login/registro/admin login limitados a 60 tentativas/min por IP e `/api/sync` a 120/min; sem admin configurado por ambiente nenhum admin permanece; ao trocar o login admin por ambiente, admins antigos são rebaixados a aluno e perdem o token.
+- O perfil vindo do servidor hidrata o XP local quando o servidor tem mais XP (novo navegador), mantendo títulos equipados; `tests/rank-api-security.test.mjs` cobre logout, expiração, rate limit, eventos de XP e troca de admin; `tests/rank-api.test.mjs` e `tests/profile-ranking.mjs` atualizados para eventos.
+
+### Publicação e limpeza
+
+- Removido o app completo com mídias de terceiros do GitHub Pages: branch `gh-pages` apagada (local e remota), Pages desativado, homepage do repositório limpa e URL pública retornando 404. O app completo fica somente local; o repositório `main` continua sem HTML/mídia embutida.
+- Inicializador local (`C:\Users\User\AppData\Local\KrateusFit\iniciar.ps1`, fora do Git) agora lê a senha staff de um segredo DPAPI do Windows (`admin.secret`), sem senha em texto puro no script; senha staff rotacionada; atalhos da Área de Trabalho e da inicialização do Windows mantidos.
+- `.gitignore` limpo para ignorar `.serena/`, `assets/reference/`, `reports/_*` e `sources/received-*/`; documentação (README, AGENTS, RANKING, TESTES) atualizada.
+
 ## [Login com senha staff atualizada e aviso no GitHub Pages estático] — 2026-12-26
 
 ### Corrigido

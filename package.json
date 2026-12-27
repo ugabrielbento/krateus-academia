@@ -20,7 +20,7 @@
     "deploy:prepare": "node scripts/prepare-deploy.mjs",
     "rank-server": "node scripts/rank-server.mjs",
     "start": "node scripts/rank-server.mjs",
-    "test:v21": "node tests/engine-v21.test.mjs && node tests/rank-api.test.mjs && node tests/e2e-v21.mjs && node tests/profile-ranking.mjs && node tests/admin-teacher.mjs"
+    "test:v21": "node tests/engine-v21.test.mjs && node tests/rank-api.test.mjs && node tests/rank-api-security.test.mjs && node tests/e2e-v21.mjs && node tests/profile-ranking.mjs && node tests/admin-teacher.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.58.0",

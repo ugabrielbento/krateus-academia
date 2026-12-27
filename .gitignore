@@ -36,3 +36,10 @@ reports/**/*.gif
 
 # Pacotes gerados para hospedagem
 deploy/
+
+# Ferramentas locais, fontes recebidas e artefatos de diagnóstico (não versionar)
+.serena/
+.superpowers/
+assets/reference/
+reports/_*
+sources/received-*/

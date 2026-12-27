@@ -10,6 +10,7 @@ const dbPath = path.join(tmp, 'rank.sqlite');
 let today = '2026-12-01';
 const srv = await startRankServer({ port: 0, dbPath, secret: 'test-secret-rank-api-0123456789abcdef', dateProvider: () => today });
 const base = `http://127.0.0.1:${srv.port}`;
+const setEvents = (count, prefix, startAt = 0) => Array.from({ length: count }, (_, i) => ({ id: `set:s${prefix}:${startAt + i}:0`, xp: 10 }));
 async function api(route, { method = 'GET', body = null, token = null, baseUrl = base } = {}) {
   const headers = {};
   if (body) headers['Content-Type'] = 'application/json';
@@ -54,21 +55,32 @@ try {
   assert.equal(r.status, 401);
   r = await api('/api/login', { method: 'POST', body: { cpf: '529.982.247-25', password: 'senha123' } });
   assert.equal(r.status, 200); const aToken2 = r.data.token; assert.notEqual(aToken2, aToken);
-  r = await api('/api/sync', { method: 'POST', token: aToken, body: { name: 'Maria', surname: 'Silva', xp: 1000, streak: 1, equippedTitle: null, today: '2026-12-01' } });
+  r = await api('/api/sync', { method: 'POST', token: aToken, body: { name: 'Maria', surname: 'Silva', streak: 1, equippedTitle: null, today: '2026-12-01' } });
   assert.equal(r.status, 401, 'token antigo é invalidado no novo login');
   r = await api('/api/register', { method: 'POST', body: { cpf: '111.444.777-35', name: 'João', surname: 'Souza', password: 'outra123' } });
   assert.equal(r.status, 201); const bToken = r.data.token;
 
-  // XP sobe, ranqueia e títulos desbloqueiam por XP
-  r = await api('/api/sync', { method: 'POST', token: aToken2, body: { name: 'Maria', surname: 'Silva', xp: 1000, streak: 3, equippedTitle: 't001', today: '2026-12-01' } });
+  // XP sobe por eventos idempotentes validados no servidor, ranqueia e títulos desbloqueiam por XP
+  const mariaEvents = setEvents(100, 'ma');
+  r = await api('/api/sync', { method: 'POST', token: aToken2, body: { name: 'Maria', surname: 'Silva', streak: 3, equippedTitle: 't001', events: mariaEvents, today: '2026-12-01' } });
   assert.equal(r.status, 200); assert.equal(r.data.profile.xp, 1000); assert.equal(r.data.profile.score, 1000); assert.equal(r.data.profile.rank, 1);
   assert.equal(r.data.profile.equippedTitle, 't001'); assert.equal(r.data.profile.titleLabel, 'Recruta do Ferro'); assert.ok(r.data.profile.titleCount >= 1);
-  r = await api('/api/sync', { method: 'POST', token: bToken, body: { name: 'João', surname: 'Souza', xp: 300, streak: 1, equippedTitle: null, today: '2026-12-01' } });
+  assert.equal(r.data.appliedEvents.length, 100);
+  // repetir os mesmos eventos não soma XP de novo
+  r = await api('/api/sync', { method: 'POST', token: aToken2, body: { name: 'Maria', surname: 'Silva', streak: 3, equippedTitle: 't001', events: mariaEvents, today: '2026-12-01' } });
+  assert.equal(r.status, 200); assert.equal(r.data.profile.xp, 1000, 'evento repetido é idempotente');
+  const joaoEvents = setEvents(30, 'jb');
+  r = await api('/api/sync', { method: 'POST', token: bToken, body: { name: 'João', surname: 'Souza', streak: 1, equippedTitle: null, events: joaoEvents, today: '2026-12-01' } });
   assert.equal(r.status, 200); assert.equal(r.data.profile.score, 300); assert.equal(r.data.profile.rank, 2);
-  r = await api('/api/sync', { method: 'POST', token: bToken, body: { name: 'João', surname: 'Souza', xp: 300, streak: 1, equippedTitle: 't001', today: '2026-12-01' } });
+  r = await api('/api/sync', { method: 'POST', token: bToken, body: { name: 'João', surname: 'Souza', streak: 1, equippedTitle: 't001', events: [], today: '2026-12-01' } });
   assert.equal(r.status, 400); assert.match(r.data.error, /não desbloqueado/);
-  r = await api('/api/sync', { method: 'POST', token: bToken, body: { name: 'João', surname: 'Souza', xp: -1, streak: 1, equippedTitle: null, today: '2026-12-01' } });
-  assert.equal(r.status, 400);
+  // cliente não consegue inflar XP mandando xp solto nem eventos com valor errado
+  r = await api('/api/sync', { method: 'POST', token: bToken, body: { name: 'João', surname: 'Souza', streak: 1, equippedTitle: null, xp: 9000000, events: [], today: '2026-12-01' } });
+  assert.equal(r.status, 200); assert.equal(r.data.profile.xp, 300, 'xp enviado no corpo é ignorado');
+  r = await api('/api/sync', { method: 'POST', token: bToken, body: { name: 'João', surname: 'Souza', streak: 1, equippedTitle: null, events: [{ id: 'set:sb:0:0', xp: 11 }], today: '2026-12-01' } });
+  assert.equal(r.status, 400, 'evento com XP diferente de 10 é recusado');
+  r = await api('/api/sync', { method: 'POST', token: bToken, body: { name: 'João', surname: 'Souza', streak: 1, equippedTitle: null, events: [{ id: 'chest:w1', xp: 150 }], today: '2026-12-01' } });
+  assert.equal(r.status, 400, 'baú com recompensa trocada é recusado');
 
   // ranking esconde CPF e mostra nome, sobrenome, título e pontos
   r = await api('/api/ranking', { token: aToken2 });
@@ -85,14 +97,14 @@ try {
   assert.equal(r.data.ranking[1].score, 240, '300 - 3×20');
   assert.equal(r.data.ranking[0].rank, 1);
   // ao voltar a treinar, o desconto já sofrido permanece e o XP novo é somado
-  r = await api('/api/sync', { method: 'POST', token: aToken2, body: { name: 'Maria', surname: 'Silva', xp: 1200, streak: 1, equippedTitle: 't001', today: '2026-12-05' } });
+  r = await api('/api/sync', { method: 'POST', token: aToken2, body: { name: 'Maria', surname: 'Silva', streak: 1, equippedTitle: 't001', events: setEvents(20, 'ma', 100), today: '2026-12-05' } });
   assert.equal(r.status, 200); assert.equal(r.data.profile.xp, 1200); assert.equal(r.data.profile.score, 1140, '1000 - 60 + 200');
   r = await api('/api/ranking', { token: aToken2 });
   assert.equal(r.data.ranking[0].score, 1140); assert.equal(r.data.ranking[1].score, 240);
   r = await api('/api/ranking', { token: bToken });
   assert.equal(r.data.ranking[1].me, true, 'ranking marca o próprio usuário pelo token');
   // apagar histórico (XP zerado): zera XP, pontos, ofensiva e título no servidor; os títulos voltam a ficar bloqueados
-  r = await api('/api/sync', { method: 'POST', token: aToken2, body: { name: 'Maria', surname: 'Silva', xp: 0, streak: 0, equippedTitle: null, reset: true, today: '2026-12-05' } });
+  r = await api('/api/sync', { method: 'POST', token: aToken2, body: { name: 'Maria', surname: 'Silva', streak: 0, equippedTitle: null, events: [], reset: true, today: '2026-12-05' } });
   assert.equal(r.status, 200); assert.equal(r.data.profile.xp, 0); assert.equal(r.data.profile.score, 0); assert.equal(r.data.profile.titleCount, 0); assert.equal(r.data.profile.equippedTitle, null); assert.equal(r.data.profile.titleLabel, null);
   r = await api('/api/ranking', { token: bToken });
   assert.equal(r.data.ranking[0].name, 'João', 'quem ficou ativo passa à frente de quem zerou'); assert.equal(r.data.ranking[0].score, 240);
@@ -132,7 +144,7 @@ try {
   assert.equal(r.status, 400, 'admin/staff não é rebaixado por esta tela');
   r = await api('/api/login', { method: 'POST', baseUrl: adminBase, body: { cpf: '529.982.247-25', password: 'segredo1' } });
   assert.equal(r.status, 200); assert.equal(r.data.profile.role, 'teacher', 'usuário promovido recebe o papel de professor ao entrar');
-  r = await api('/api/sync', { method: 'POST', baseUrl: adminBase, token: r.data.token, body: { name: 'Carlos', surname: 'Mendes', xp: 0, streak: 0, equippedTitle: null, role: 'admin', today: '2026-12-01' } });
+  r = await api('/api/sync', { method: 'POST', baseUrl: adminBase, token: r.data.token, body: { name: 'Carlos', surname: 'Mendes', streak: 0, equippedTitle: null, events: [], role: 'admin', today: '2026-12-01' } });
   assert.equal(r.status, 200); assert.equal(r.data.profile.role, 'teacher', 'sync não permite automudança de papel');
   r = await api('/api/admin/role', { method: 'POST', baseUrl: adminBase, token: adminToken, body: { userId: carlos.id, role: 'student' } });
   assert.equal(r.status, 200); assert.equal(r.data.user.role, 'student');

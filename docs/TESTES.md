@@ -150,6 +150,18 @@ Geradas capturas sem relógio falso, offline: `reports/shots/desktop-home.png`, 
 - `node tests/engine-v21.test.mjs`: **15/15 PASS**; `rank-api` **1/1**, `profile-ranking` **1/1**, `admin-teacher` **1/1**.
 - `node scripts/prepare-deploy.mjs` e smoke do pacote Node: `GET /` 200, `GET /social-card.jpg` 200 `image/jpeg`, `GET /api/health` 200; site local em `http://127.0.0.1:8770/`.
 
+## Atualização v21 (27/12/2026) - segurança do servidor, XP por eventos e limpeza do Pages
+
+- `node tests/engine-v21.test.mjs`: **15/15 PASS**.
+- `node tests/rank-api.test.mjs`: **1/1 OK** atualizado para eventos idempotentes de XP (`set` +10, `bonus` +20, baús 50/75/100/150), rejeição de evento inválido e confirmação de que `xp` solto no corpo é ignorado.
+- `node tests/rank-api-security.test.mjs`: **OK** cobrindo logout/revogação, token expirado, rate limit 429, repetição de evento sem somar XP, reset limpando eventos e troca de admin por ambiente (admin antigo rebaixado e sem token; sem admin configurado nenhum admin permanece).
+- `node tests/e2e-v21.mjs`: **24/24 PASS**.
+- `node tests/profile-ranking.mjs`: **1/1 OK** com lotes de eventos validados até 26.000 XP e teste de navegador novo: XP e título equipado vêm do servidor (hidratação) e CPF continua só como hash local.
+- `node tests/admin-teacher.mjs`: **1/1 OK**, incluindo conta staff local com hash de senha antiga entrando com a senha atual do servidor.
+- Verificação manual no navegador local (`http://127.0.0.1:8770/`): login `admin` com a senha local nova entra no Painel administrativo; conta local simulada com hash antigo entra com a senha nova; console sem erros.
+- GitHub Pages: branch `gh-pages` apagada (local/remota), Pages desativado (`has_pages=false`), homepage limpa, URL pública retorna 404; pacote `deploy/static` local regenerado.
+- Inicializador local: `C:\Users\User\AppData\Local\KrateusFit\iniciar.ps1` lê a senha de `admin.secret` (DPAPI CurrentUser); script sem senha em texto puro; atalhos da Área de Trabalho e Startup testados por linha de comando (iniciar, idempotência e auto-reparo de servidor antigo).
+
 ## Atualização v21 (26/12/2026) - login com senha staff atualizada e Pages estático
 
 - Diagnóstico: o login em conta local antiga comparava apenas o hash local; depois de rotacionar a senha staff no servidor, a senha nova era recusada com “CPF, usuário, e-mail ou senha inválidos.” antes de chamar a API. No GitHub Pages estático o POST `/api/admin/login` retorna 405 (não há API Node), caindo no mesmo erro genérico.

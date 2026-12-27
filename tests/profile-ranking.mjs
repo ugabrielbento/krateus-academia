@@ -52,10 +52,17 @@ try {
   assert.match(rankText, /#1 no ranking/); assert.match(rankText, /0 pts/);
   assert.ok(!/529\.982\.247-25|52998224725|\*\*\*\.\*\*\*/.test(rankText), 'perfil/ranking não mostram CPF nem máscara');
   assert.match(await page.locator('.profile-hero').innerText(), /Conta local protegida/);
-  // sobe XP (simulado no teste) e atualiza no servidor: títulos desbloqueiam e ranking pontua
-  const expectedUnlocked = await page.evaluate(() => { window.KrateusApp.getState().xp = 26000; return window.KrateusTitles.unlockedTitles(26000).length; });
-  await page.locator('#refreshRankBtn').click();
-  await page.waitForFunction(() => window.KrateusApp.getState().online.score === 26000, null, { timeout: 5000 });
+  // sobe XP em lotes de eventos validados (sets de 10 XP; 200 por sincronização) e atualiza no servidor
+  const expectedUnlocked = await page.evaluate(() => window.KrateusTitles.unlockedTitles(26000).length);
+  for (let batch = 0; batch < 13; batch++) {
+    await page.evaluate(({ batch }) => {
+      const st = window.KrateusApp.getState();
+      st.pendingXpEvents = Array.from({ length: 200 }, (_, k) => ({ id: `set:sMaria:${batch * 200 + k}:0`, xp: 10 }));
+      st.xp = (Number(st.xp) || 0) + 2000;
+    }, { batch });
+    await page.locator('#refreshRankBtn').click();
+    await page.waitForFunction(target => window.KrateusApp.getState().online.score === target, Math.min((batch + 1) * 2000, 26000), { timeout: 5000 });
+  }
   await page.waitForTimeout(150);
   st = await stateOf();
   assert.equal(st.xp, 26000); assert.equal(st.online.score, 26000); assert.equal(st.online.rank, 1);
@@ -91,6 +98,21 @@ try {
   await page.locator('#loginForm button[type=submit]').click();
   await page.locator('#homeView').waitFor({ state: 'visible' }); await page.waitForTimeout(300);
   st = await stateOf(); assert.equal(st.auth.signedIn, true); assert.match(st.online.token, /^[a-f0-9]{64}$/); assert.equal(st.online.score, 26000);
+  // navegador novo com CPF: XP e título do servidor hidratam o estado local (perfil não começa zerado)
+  const context2 = await browser.newContext({ viewport: { width: 1280, height: 1000 }, locale: 'pt-BR' });
+  const page2 = await context2.newPage(); page2.setDefaultTimeout(10000);
+  page2.on('console', m => { if (m.type() === 'error') errors.push('console2: ' + m.text()); });
+  page2.on('pageerror', e => errors.push('pageerror2: ' + e.message));
+  await page2.clock.install({ time: new Date(2026, 11, 9, 12, 0, 0) });
+  await page2.goto(srv.url, { waitUntil: 'load' }); await page2.waitForTimeout(350);
+  await page2.locator('#loginId').fill('529.982.247-25'); await page2.locator('#loginPass').fill('segredo1');
+  await page2.locator('#loginForm button[type=submit]').click();
+  await page2.locator('#onboardingView').waitFor({ state: 'visible' });
+  const st2 = await page2.evaluate(() => window.KrateusApp.getState());
+  assert.equal(st2.xp, 26000, 'XP do servidor é hidratado em navegador novo');
+  assert.equal(st2.online.score, 26000); assert.equal(st2.equippedTitle, 't042', 'título equipado vem do servidor');
+  assert.match(st2.auth.account.loginHash, /^sha256:/, 'CPF continua só como hash local'); assert.ok(!('login' in st2.auth.account) || st2.auth.account.login == null);
+  await context2.close();
   // API pública do ranking não expõe CPF
   const rankingRes = await fetch(`${srv.url}api/ranking`); const rankJson = await rankingRes.text();
   assert.ok(!/52998224725|529\.982\.247-25/.test(rankJson));

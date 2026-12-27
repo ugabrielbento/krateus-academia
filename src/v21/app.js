@@ -91,7 +91,7 @@
     return {
       schema: SCHEMA, anatomyModel: 'male', trainingTemplate: 'male', level: 'intermediate', equipment: 'academy',
       limitations: [], lowerEmphasis: false, nextCycleSettings: null, programStart: null, cycles: [], sessions: [],
-      activeSessionId: null, xp: 0, lastLoads: {}, lastReps: {}, clearedHistory: {}, chests: {}, imc: [], sound: true, legacyLog: [], legacyMarks: {},
+      activeSessionId: null, xp: 0, pendingXpEvents: [], lastLoads: {}, lastReps: {}, clearedHistory: {}, chests: {}, imc: [], sound: true, legacyLog: [], legacyMarks: {},
       restChoices: {}, auth: freshAuth(), profile: null, equippedTitle: null, online: freshOnline(), ranking: [],
       teachers: [], teacherData: freshTeacherData(),
     };
@@ -115,6 +115,9 @@
       st.lastReps = st.lastReps && typeof st.lastReps === 'object' ? st.lastReps : {};
       st.clearedHistory = st.clearedHistory && typeof st.clearedHistory === 'object' ? st.clearedHistory : {};
       st.chests = st.chests && typeof st.chests === 'object' && !Array.isArray(st.chests) ? st.chests : {};
+      st.pendingXpEvents = Array.isArray(raw.pendingXpEvents)
+        ? raw.pendingXpEvents.filter(e => e && typeof e.id === 'string' && Number.isInteger(Number(e.xp)) && Number(e.xp) > 0).map(e => ({ id: e.id, xp: Number(e.xp) }))
+        : [];
       st.equippedTitle = typeof st.equippedTitle === 'string' ? st.equippedTitle : null;
       const rawOnline = raw.online && typeof raw.online === 'object' ? raw.online : {};
       st.online = { ...freshOnline(), ...rawOnline, rank: Number.isFinite(rawOnline.rank) ? rawOnline.rank : null, score: Number.isFinite(rawOnline.score) ? rawOnline.score : null, titleCount: Number.isFinite(rawOnline.titleCount) ? rawOnline.titleCount : 0 };
@@ -182,6 +185,13 @@
   let adminUsersCache = []; let adminLoading = false; let adminError = '';
 
   function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { toast('Não foi possível salvar neste navegador.'); } }
+  function awardXp(amount, eventId) {
+    const xp = Math.floor(Number(amount) || 0);
+    if (xp <= 0 || !eventId) return;
+    if (!Array.isArray(state.pendingXpEvents)) state.pendingXpEvents = [];
+    if (!state.pendingXpEvents.some(e => e.id === eventId)) state.pendingXpEvents.push({ id: String(eventId), xp });
+    state.xp = (Number(state.xp) || 0) + xp;
+  }
   function showToast(msg, ms = 2200) {
     const el = $('#cheer'); if (!el) return; el.textContent = msg; el.hidden = false; el.className = 'pop';
     clearTimeout(showToast._t); showToast._t = setTimeout(() => { el.hidden = true; }, ms);
@@ -218,6 +228,7 @@
       }
       if (previousRole !== profile.role) { try { syncVisible(); } catch { /* render inicial */ } }
     }
+    if (Number.isFinite(profile.xp) && profile.xp > (Number(state.xp) || 0)) state.xp = profile.xp;
     const normalized = TitlesNS.normalizeEquipped(profile.equippedTitle, state.xp);
     if (normalized) state.equippedTitle = normalized;
     else if (profile.equippedTitle === null) state.equippedTitle = TitlesNS.normalizeEquipped(state.equippedTitle, state.xp);
@@ -261,15 +272,22 @@
     const token = state.online?.token;
     if (!token) return { ok: false, error: 'Perfil do ranking ainda não ativado.' };
     const who = profileIdentity();
+    const pending = reset ? [] : (Array.isArray(state.pendingXpEvents) ? state.pendingXpEvents.slice() : []);
     const res = await apiRequest('/api/sync', {
       method: 'POST', token,
       body: {
-        name: who.name, surname: who.surname, xp: reset ? 0 : Math.max(0, Math.floor(state.xp || 0)),
+        name: who.name, surname: who.surname,
         streak: reset ? 0 : computeStreak(), equippedTitle: reset ? null : TitlesNS.normalizeEquipped(state.equippedTitle, state.xp),
-        reset: Boolean(reset), today: todayStr(),
+        reset: Boolean(reset), events: pending, today: todayStr(),
       },
     });
-    if (res.ok) { applyOnlineProfile(res.profile); save(); if ($('#profileDialog')?.open) renderProfile(); return { ok: true }; }
+    if (res.ok) {
+      if (!reset && pending.length) {
+        const sent = new Set(pending.map(e => e.id));
+        state.pendingXpEvents = (Array.isArray(state.pendingXpEvents) ? state.pendingXpEvents : []).filter(e => !sent.has(e.id));
+      } else if (reset) state.pendingXpEvents = [];
+      applyOnlineProfile(res.profile); save(); if ($('#profileDialog')?.open) renderProfile(); return { ok: true };
+    }
     state.online = { ...freshOnline(), ...(state.online || {}) };
     if (res.status === 401) { state.online.token = null; state.online.lastError = 'Sessão do ranking expirada. Entre novamente com CPF ou reative abaixo.'; }
     else state.online.lastError = res.error || 'Ranking online indisponível.';
@@ -463,6 +481,11 @@
   function logout() {
     stopRestTimer();
     for (const d of $$('dialog[open]')) { try { d.close(); } catch { /* diálogo já fechado */ } }
+    const token = state.online?.token;
+    if (API_AVAILABLE && token) {
+      try { fetch('/api/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, keepalive: true }).catch(() => {}); } catch { /* sem rede */ }
+    }
+    state.online = freshOnline();
     state.auth.signedIn = false; save();
     ui.authMode = 'login'; ui.view = 'home'; adminUsersCache = []; adminLoading = false; adminError = '';
     render();
@@ -1254,7 +1277,7 @@
     state.chests = state.chests && typeof state.chests === 'object' ? state.chests : {};
     if (state.chests[week.id]) return;
     state.chests[week.id] = new Date().toISOString();
-    state.xp = (state.xp || 0) + week.reward;
+    awardXp(week.reward, 'chest:' + week.id);
     save();
     showToast(`🎁 Baú da ${week.label} resgatado: +${week.reward} XP!`, 3200);
     renderHeader();
@@ -1397,7 +1420,7 @@
   }
   function clearTrainingHistory() {
     state.sessions = []; state.cycles = []; state.programStart = null; state.nextCycleSettings = null; state.activeSessionId = null;
-    state.xp = 0; state.lastLoads = {}; state.lastReps = {}; state.clearedHistory = {}; state.chests = {}; state.equippedTitle = null; state.legacyLog = []; state.legacyMarks = {}; state.restChoices = {};
+    state.xp = 0; state.pendingXpEvents = []; state.lastLoads = {}; state.lastReps = {}; state.clearedHistory = {}; state.chests = {}; state.equippedTitle = null; state.legacyLog = []; state.legacyMarks = {}; state.restChoices = {};
     if (state.online) state.online = { ...freshOnline(), token: state.online.token || null };
     save();
     ui.view = 'home'; ui.completedSessionId = null; ui.editingSet = null; ui.currentExIndex = 0; ui.selectedDate = todayStr(); ui.month = monthKeyOf(todayStr());
@@ -1545,7 +1568,7 @@
     if (state.clearedHistory) delete state.clearedHistory[ex.exerciseId];
     if (newlyDone) {
       record.completedAt = new Date().toISOString(); record.xpAwarded = true;
-      session.xpAwardedSets = (session.xpAwardedSets || 0) + 1; state.xp = (state.xp || 0) + 10;
+      session.xpAwardedSets = (session.xpAwardedSets || 0) + 1; awardXp(10, 'set:' + session.id + ':' + exerciseIdx + ':' + si);
       if (loadKg != null) state.lastLoads[ex.exerciseId] = loadKg; else delete state.lastLoads[ex.exerciseId];
     } else {
       record.updatedAt = new Date().toISOString();
@@ -1557,7 +1580,7 @@
       const allDone = session.exercises.every(e => exerciseDone(e));
       if (allDone) {
         session.status = 'completed'; session.completedAt = new Date().toISOString();
-        if (!session.xpBonusAwarded) { session.xpBonusAwarded = true; state.xp = (state.xp || 0) + 20; }
+        if (!session.xpBonusAwarded) { session.xpBonusAwarded = true; awardXp(20, 'bonus:' + session.id); }
         state.activeSessionId = null; session.currentExerciseIndex = session.exercises.length - 1; sessionDone = true;
       } else {
         session.currentExerciseIndex = nextIncompleteAfter(session, exerciseIdx);
