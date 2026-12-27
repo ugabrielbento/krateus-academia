@@ -2,7 +2,7 @@
 
 Projeto local: `C:\Users\User\Documents\Projetos\Krateus Academia`
 Repositório público: `https://github.com/ugabrielbento/krateus-academia` (branch `main`)
-Site institucional (GitHub Pages): `https://ugabrielbento.github.io/krateus-academia/`
+App no GitHub Pages: `https://ugabrielbento.github.io/krateus-academia/`
 HTML offline local: `dist/KRATEUS-FIT-v21.html`
 Controle individual (inclui removidos): `data/controle-897.csv`
 Relatório completo: [`docs/RELATORIO.md`](docs/RELATORIO.md)
@@ -10,7 +10,7 @@ Relatório completo: [`docs/RELATORIO.md`](docs/RELATORIO.md)
 ## Estado atual em 26/12/2026 — v21 (conta local + onboarding, execução 100% 2D, 743 exercícios)
 
 - Build atual: `dist/KRATEUS-FIT-v21.html` (arquivo único offline, ~77,9 MB).
-- **Favicon e site institucional no GitHub Pages**: favicon **KRATEUS FIT** (K laranja em quadrado navy) gerado por `node scripts/make-favicon.mjs` em `assets/brand/` (`favicon.svg`, `favicon.ico`, `favicon-32.png`, `favicon-192.png`, `apple-touch-icon.png`); o HTML embute o SVG como data URI (funciona offline), o servidor de ranking serve `/favicon.ico`, `/favicon.svg`, `/favicon-32.png` e `/apple-touch-icon.png`, e os pacotes de deploy/Docker copiam os arquivos. O site institucional fica em `site/` (página leve, ~15 KB de HTML, sem as mídias de terceiros do app) e é publicado pelo GitHub Pages via `.github/workflows/pages.yml` em `https://ugabrielbento.github.io/krateus-academia/`; o app completo de ~78 MB e a API Node não são hospedados nessa página.
+- **Favicon e app no GitHub Pages**: favicon **KRATEUS FIT** (K laranja em quadrado navy) gerado por `node scripts/make-favicon.mjs` em `assets/brand/` (`favicon.svg`, `favicon.ico`, `favicon-32.png`, `favicon-192.png`, `apple-touch-icon.png`); o HTML embute os ícones como data URI (funciona offline), o servidor de ranking serve `/favicon.ico`, `/favicon.svg`, `/favicon-32.png`, `/favicon-192.png` e `/apple-touch-icon.png`, e os pacotes de deploy/Docker copiam os arquivos. O GitHub Pages publica o próprio app KRATEUS FIT v21 em `https://ugabrielbento.github.io/krateus-academia/` a partir da branch `gh-pages` (`index.html` = build `dist/KRATEUS-FIT-v21.html` + favicons + card social + `.nojekyll`), no lugar da antiga página de apresentação. Nesse endereço o app funciona offline com conta local; a API Node (`/api`) não roda no GitHub Pages, então ranking online e painel online ficam indisponíveis ali. A branch `main` continua sem HTML/mídia embutida.
 - **Entrada KRATEUS FIT + tela de carregamento**: a marca antiga “Crateús Academia/KRATEUS ACADEMIA” e as menções a “personal grátis”/“sem mensalidade” saíram da entrada, do splash, do título, das metatags e do card; a landing agora é focada em **KRATEUS FIT**, sem imagens de atleta (as artes da mulher foram movidas para o Crateús Academia), com fundo de luz/energia em CSS animado (`gate-fx`: grade em perspectiva, feixes laranja/azul e orbe), visual limpo (só marca + CTA, sem selo, textos, números ou badges), CTA **COMEÇAR AGORA** funcional (abre o cadastro quando não há conta e foca o primeiro campo; com conta existente foca o login) e card de login em painel separado à direita (mobile empilhado, sem overflow). Título: **KRATEUS FIT — Musculação e Treino**. A tela `#splash` cobre o carregamento real do arquivo único, usa “PREPARANDO SEU TREINO”, respeita `prefers-reduced-motion` e se esconde automaticamente.
 - **Card do link (Open Graph/Twitter)**: `assets/brand/social-card.jpg` (1200×630) gerado por `node scripts/make-social-card.mjs`, agora tipográfico e sem arte de atleta, com selo “MUSCULAÇÃO · FORÇA · SAÚDE” e título “TREINO INTELIGENTE.” (sem “grátis”/“personal”); metatags `og:*`/`twitter:*` no HTML e rota `/social-card.jpg` no servidor de ranking; o pacote estático e o Node levam o card junto.
 - **Logo KRATEUS FIT com reflexo**: na entrada, no splash e no card, KRATEUS aparece em prata/azul metálico e FIT em laranja/dourado vivo, com espaçamento curto entre as palavras (6–8 px no desktop) e um brilho de luz animado (`logo-sheen`) atravessando as letras; `line-height: 1` e padding nos spans com `background-clip: text` evitam o corte das letras itálicas (base/topo/laterais) na entrada, no splash e no card; respeita `prefers-reduced-motion`.
@@ -129,8 +129,7 @@ docs/          inventário, anatomia, mídia, Blender, testes, decisões, relat�
 builds/        não usado nesta etapa; build fica em dist/
 blender/       script Grease Pencil e artefatos locais do rascunho
 reports/       evidências JSON e capturas locais (PNGs fora do Git)
-site/          site institucional leve publicado no GitHub Pages (sem mídias de terceiros)
-.github/       workflow de publicação do site no GitHub Pages
+gh-pages       branch separada com o build do app publicado no GitHub Pages (não faz parte da main)
 ```
 
 ## Direitos e segurança

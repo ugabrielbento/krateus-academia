@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## [App no GitHub Pages no lugar da página de apresentação] — 2026-12-26
+
+### Removido
+
+- Página de apresentação em `site/` e workflow `.github/workflows/pages.yml`; textos de “site institucional” atualizados no README e AGENTS.
+
+### Alterado
+
+- O GitHub Pages agora publica o **próprio app KRATEUS FIT v21** em `https://ugabrielbento.github.io/krateus-academia/` (mesmo link/homepage do repositório), servido da branch `gh-pages` com `index.html` (build `dist/KRATEUS-FIT-v21.html`), favicons, card social, `.nojekyll` e `robots.txt`.
+- No GitHub Pages o app funciona offline com conta local; a API Node (`/api`) não roda nesse endereço, então ranking online e painel administrativo online ficam indisponíveis ali. A branch `main` continua sem HTML/mídia embutida.
+- Publicação do app com as mídias 2D embutidas feita por solicitação explícita do responsável, que foi avisado de que os GIFs de terceiros (Gym visual, ExerciseGIF, PasteLift) têm restrições de redistribuição pública registradas no projeto.
+
 ## [Favicon e site institucional no GitHub Pages] — 2026-12-26
 
 ### Adicionado
