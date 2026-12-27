@@ -14,6 +14,13 @@ const ROOT_DEFAULT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
 const DECAY_PER_DAY = 20;
 const MAX_BODY = 20 * 1024;
 const MAX_XP = 10_000_000;
+const faviconTypes = {
+  '/favicon.ico': ['favicon.ico', 'image/x-icon'],
+  '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
+  '/favicon-32.png': ['favicon-32.png', 'image/png'],
+  '/favicon-192.png': ['favicon-192.png', 'image/png'],
+  '/apple-touch-icon.png': ['apple-touch-icon.png', 'image/png'],
+};
 
 const localDateStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const parseDay = s => { const [y, m, d] = String(s).split('-').map(Number); return Date.UTC(y, m - 1, d); };
@@ -270,7 +277,13 @@ export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath 
         return send(res, 200, { date: today, decayPerDay: DECAY_PER_DAY, total: rows.length, ranking });
       }
       if (url.pathname.startsWith('/api/')) return send(res, 404, { error: 'Rota não encontrada.' });
-      if (req.method === 'GET' && url.pathname === '/favicon.ico') { res.writeHead(204); return res.end(); }
+      if (req.method === 'GET' && faviconTypes[url.pathname]) {
+        const [name, type] = faviconTypes[url.pathname];
+        const file = [path.join(root, 'dist', name), path.join(root, 'assets/brand', name)].find(f => fs.existsSync(f));
+        if (!file) return send(res, 404, { error: 'Favicon ausente. Rode node scripts/make-favicon.mjs.' });
+        res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+        return fs.createReadStream(file).pipe(res);
+      }
       if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/dist/KRATEUS-FIT-v21.html')) {
         const file = [path.join(root, 'dist/KRATEUS-FIT-v21.html'), path.join(root, 'index.html')].find(f => fs.existsSync(f));
         if (!file) return send(res, 404, { error: 'Build ausente. Rode node scripts/build-v21.mjs.' });

@@ -4,6 +4,12 @@ WORKDIR /app
 COPY package.json ./package.json
 COPY scripts/rank-server.mjs ./scripts/rank-server.mjs
 COPY src/v21/titles.js ./src/v21/titles.js
+COPY assets/brand/social-card.jpg ./dist/social-card.jpg
+COPY assets/brand/favicon.ico ./dist/favicon.ico
+COPY assets/brand/favicon.svg ./dist/favicon.svg
+COPY assets/brand/favicon-32.png ./dist/favicon-32.png
+COPY assets/brand/favicon-192.png ./dist/favicon-192.png
+COPY assets/brand/apple-touch-icon.png ./dist/apple-touch-icon.png
 COPY dist/KRATEUS-FIT-v21.html ./dist/KRATEUS-FIT-v21.html
 RUN mkdir -p /app/data /data && chown -R node:node /app /data
 USER node

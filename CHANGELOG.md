@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## [Favicon e site institucional no GitHub Pages] — 2026-12-26
+
+### Adicionado
+
+- Favicon **KRATEUS FIT** (letra K laranja em quadrado navy) em `assets/brand/`: `favicon.svg`, `favicon.ico` (16/32/48), `favicon-32.png`, `favicon-192.png` e `apple-touch-icon.png`, gerados por `scripts/make-favicon.mjs` (script npm `favicon`).
+- Site institucional leve em `site/` (`index.html` ~15 KB, CSS inline, favicon e card social próprios, sem mídias de terceiros nem o HTML único do app), publicado no GitHub Pages por `.github/workflows/pages.yml` em `https://ugabrielbento.github.io/krateus-academia/`.
+
+### Alterado
+
+- `src/v21/index.template.html`: links de favicon (SVG, PNG 32×32 e apple-touch-icon como data URIs embutidos pelo build para funcionar offline sem requisições externas).
+- `scripts/rank-server.mjs`: rotas `/favicon.ico`, `/favicon.svg`, `/favicon-32.png` e `/apple-touch-icon.png` (antes `/favicon.ico` respondia 204).
+- `scripts/prepare-deploy.mjs` (pacotes estático e Node), `Dockerfile` e README de deploy: copiam os arquivos de favicon; `scripts/build-v21.mjs` valida e embute o SVG.
+- README e AGENTS documentam o site, o favicon e a limitação do GitHub: repositório público não tem como bloquear clone/download do código; para esconder o código é preciso tornar o repositório privado.
+- Nota de peso: o site é leve; o HTML offline do app continua ~78 MB porque as mídias 2D são embutidas para uso offline.
+
 ## [Correção do logo KRATEUS FIT cortado] — 2026-12-26
 
 ### Corrigido

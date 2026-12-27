@@ -37,12 +37,18 @@ if (!fs.existsSync(socialCard)) {
 }
 fs.copyFileSync(builtHtml, path.join(staticDir, 'index.html'));
 fs.copyFileSync(socialCard, path.join(staticDir, 'social-card.jpg'));
+const favicons = ['favicon.ico', 'favicon.svg', 'favicon-32.png', 'favicon-192.png', 'apple-touch-icon.png'];
+for (const name of favicons) {
+  const src = p('assets/brand/' + name);
+  if (!fs.existsSync(src)) { console.error(`Favicon ausente: assets/brand/${name}. Rode node scripts/make-favicon.mjs.`); process.exit(1); }
+  fs.copyFileSync(src, path.join(staticDir, name));
+}
 fs.writeFileSync(path.join(staticDir, '.nojekyll'), '');
 fs.writeFileSync(path.join(staticDir, 'robots.txt'), 'User-agent: *\nAllow: /\n');
 fs.writeFileSync(path.join(staticDir, 'README-DEPLOY.txt'), [
-  'KRATEUS FIT v21 - pacote estático',
+  'KRATEUS FIT v21 — pacote estático',
   '',
-  'Envie TODO o conteúdo desta pasta (index.html, social-card.jpg, .nojekyll, robots.txt) para a raiz pública do host.',
+  'Envie TODO o conteúdo desta pasta (index.html, social-card.jpg, favicon.ico, favicon.svg, favicon-32.png, favicon-192.png, apple-touch-icon.png, .nojekyll, robots.txt) para a raiz pública do host.',
   'Funciona em qualquer hospedagem estática: Netlify Drop, Cloudflare Pages, Vercel, GitHub Pages, Hostinger (public_html), etc.',
   'O index.html é um arquivo único offline com mídias embutidas (~78 MB).',
   'Sem servidor Node, o app funciona com conta local, professor, perfis, títulos, Estrada de Conquistas e IMC;',
@@ -58,6 +64,7 @@ fs.copyFileSync(builtHtml, p('dist/index.html'));
 // 4) Pacote Node (app + API /api/health, /api/register, /api/login, /api/sync, /api/ranking)
 fs.copyFileSync(builtHtml, path.join(nodeDir, 'dist/KRATEUS-FIT-v21.html'));
 fs.copyFileSync(socialCard, path.join(nodeDir, 'dist/social-card.jpg'));
+for (const name of favicons) fs.copyFileSync(p('assets/brand/' + name), path.join(nodeDir, 'dist', name));
 fs.copyFileSync(p('scripts/rank-server.mjs'), path.join(nodeDir, 'scripts/rank-server.mjs'));
 fs.copyFileSync(p('src/v21/titles.js'), path.join(nodeDir, 'src/v21/titles.js'));
 fs.writeFileSync(path.join(nodeDir, 'package.json'), JSON.stringify({
@@ -75,6 +82,11 @@ fs.writeFileSync(path.join(nodeDir, 'Dockerfile'), [
   'COPY src/v21/titles.js ./src/v21/titles.js',
   'COPY dist/KRATEUS-FIT-v21.html ./dist/KRATEUS-FIT-v21.html',
   'COPY dist/social-card.jpg ./dist/social-card.jpg',
+  'COPY dist/favicon.ico ./dist/favicon.ico',
+  'COPY dist/favicon.svg ./dist/favicon.svg',
+  'COPY dist/favicon-32.png ./dist/favicon-32.png',
+  'COPY dist/favicon-192.png ./dist/favicon-192.png',
+  'COPY dist/apple-touch-icon.png ./dist/apple-touch-icon.png',
   'RUN mkdir -p /app/data /data && chown -R node:node /app /data',
   'USER node',
   'EXPOSE 8770',

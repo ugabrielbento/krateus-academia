@@ -33,6 +33,11 @@ const appCss = read('src/v21/app.css');
 const anatomyRuntime = read('src/v21/anatomy-runtime.js');
 const appCssOut = appCss;
 if (/__HERO(?:_FLEX)?_URI__/.test(appCssOut)) { console.error('ABORTADO: CSS contém placeholder de arte removida.'); process.exit(1); }
+const faviconSvg = read('assets/brand/favicon.svg').trim();
+if (!faviconSvg.startsWith('<svg')) { console.error('ABORTADO: favicon SVG inválido. Rode node scripts/make-favicon.mjs.'); process.exit(1); }
+const faviconUri = 'data:image/svg+xml,' + encodeURIComponent(faviconSvg).replace(/'/g, '%27').replace(/"/g, '%22');
+const favicon32Uri = 'data:image/png;base64,' + fs.readFileSync(p('assets/brand/favicon-32.png')).toString('base64');
+const appleTouchUri = 'data:image/png;base64,' + fs.readFileSync(p('assets/brand/apple-touch-icon.png')).toString('base64');
 
 // --- CSS base da v20 (identidade visual e anatomia) ---
 const v20Css = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map(m => m[1]).join('\n');
@@ -162,6 +167,9 @@ if (appCssOut.includes('</style')) { console.error('ABORTADO: CSS contém </styl
 let output = template
   .replace('/*__V20_CSS__*/', () => v20Css)
   .replace('/*__APP_CSS__*/', () => appCssOut)
+  .replace('/*__FAVICON__*/', () => faviconUri)
+  .replace('/*__FAVICON_32__*/', () => favicon32Uri)
+  .replace('/*__APPLE_TOUCH__*/', () => appleTouchUri)
   .replace('/*__DATA__*/', () => dataJs)
   .replace('/*__ENGINE__*/', () => engineJs)
   .replace('/*__ANATOMY__*/', () => anatomy)

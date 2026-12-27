@@ -16,6 +16,7 @@
     "docs:report": "node scripts/report.mjs",
     "build:v21": "node scripts/build-v21.mjs",
     "social:card": "node scripts/make-social-card.mjs",
+    "favicon": "node scripts/make-favicon.mjs",
     "deploy:prepare": "node scripts/prepare-deploy.mjs",
     "rank-server": "node scripts/rank-server.mjs",
     "start": "node scripts/rank-server.mjs",
