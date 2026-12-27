@@ -60,7 +60,7 @@
 - Repositório renomeado para `ugabrielbento/krateus-academia` e tornado **público** (branch `main`).
 - Histórico do Git reescrito para remover a senha staff de teste de `docs/TESTES.md`; senha administrativa local rotacionada.
 - Subtítulo da tela de login atualizado para **KRATEUS ACADEMIA** e build v21/deploy regenerados.
-- Nenhuma mídia de terceiros foi adicionada ao Git; o repositório público contém código, testes, documentação e metadados. A licença de redistribuição do código ainda depende de decisão do responsável.
+- Nenhuma mídia de terceiros foi adicionada ao Git; o repositório público contém código, testes, documentação e metadados. Licença **MIT** adicionada para código e documentação (`LICENSE`); dados do catálogo derivados de `free-exercise-db` seguem sob Unlicense e mídias de terceiros continuam fora do Git.
 
 ## [v21 — catálogo de musculação + alongamentos, 743/743 com GIF] — 2026-12-26
 

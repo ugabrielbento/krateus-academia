@@ -132,10 +132,16 @@ reports/       evidências JSON e capturas locais (PNGs fora do Git)
 ## Direitos e segurança
 
 - Nada de mídia com licença não documentada foi enviado ao GitHub, nem mesmo quando o repositório era privado.
-- O repositório público contém código, testes, documentação e metadados; mídias de terceiros continuam fora do Git. A licença de uso do código ainda depende de decisão do responsável.
+- O repositório público contém código, testes, documentação e metadados; mídias de terceiros continuam fora do Git. Código e documentação estão sob a licença MIT (arquivo `LICENSE`); os dados do catálogo derivados de `free-exercise-db` permanecem sob Unlicense.
 - O HTML v15, `dist/`, GIFs, `.blend` e capturas derivadas estão no `.gitignore`; permanecem apenas localmente.
 - Credenciais não foram gravadas no projeto. O token do `imagegen` está apenas na configuração local do OpenCode e não foi copiado para logs/documentos.
 - Nenhum crédito de geração de imagem/vídeo foi consumido.
+
+## Licença
+
+- Código e documentação: [MIT](LICENSE).
+- Dados do catálogo derivados de [`free-exercise-db`](https://github.com/yuhonas/free-exercise-db): Unlicense.
+- Mídias de terceiros (GIFs, HTML com mídia embutida e capturas): não fazem parte do repositório e não são cobertas pela licença MIT.
 
 ## Documentação
 

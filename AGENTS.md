@@ -57,7 +57,7 @@ Leia este arquivo, `README.md`, `docs/DECISOES-E-LACUNAS.md` e `docs/MIDIA.md` a
 - Mesmo em repositório público, não publique mídia sem direitos. Hoje ficam fora do Git: HTMLs com mídia, `dist/`, `assets/originals/`, `assets/generated/`, `.blend`, frames e capturas PNG.
 - Preserve outros repositórios; nunca altere projetos existentes nem exponha segredos/tokens em logs, commits ou documentação. Senhas administrativas reais só existem em variáveis de ambiente do servidor, nunca em arquivos versionados.
 - Use Git LFS apenas quando necessário e autorizado. Verifique a visibilidade pública e o conteúdo versionado antes do push e informe URL, branch e commit.
-- A licença de redistribuição do código ainda depende de decisão do responsável; não adicione `LICENSE` sem autorização.
+- Código e documentação sob licença MIT (`LICENSE`); dados do catálogo derivados de `free-exercise-db` sob Unlicense; mídias de terceiros continuam fora do Git e não são cobertas pela licença.
 
 ## 7. MCPs, Blender, OpenPencil e IA
 

@@ -2,6 +2,7 @@
   "name": "krateus-academia",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "KRATEUS FIT / Krateus Academia - app offline de musculação com 743 exercícios em GIF 2D, gamificação, ranking online local e painel administrativo",
   "engines": {
