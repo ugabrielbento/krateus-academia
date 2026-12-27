@@ -150,6 +150,12 @@ Geradas capturas sem relógio falso, offline: `reports/shots/desktop-home.png`, 
 - `node tests/engine-v21.test.mjs`: **15/15 PASS**; `rank-api` **1/1**, `profile-ranking` **1/1**, `admin-teacher` **1/1**.
 - `node scripts/prepare-deploy.mjs` e smoke do pacote Node: `GET /` 200, `GET /social-card.jpg` 200 `image/jpeg`, `GET /api/health` 200; site local em `http://127.0.0.1:8770/`.
 
+## Atualização v21 (27/12/2026) - melhorias de UI/UX da revisão como usuário
+
+- Revisão visual em Chrome real (1440×950 e 390×844, `file://`): capturas em `reports/_ui-review/01`–`14`. Problemas encontrados: cabeçalho da execução ficava fora da tela ao iniciar o treino (scroll ia para `#execContent`); CTA de iniciar treino ficava abaixo da lista de exercícios no celular; lista de 100 títulos sem busca/filtro; texto técnico na biblioteca.
+- Correções: barra `.exec-top` sticky + `window.scrollTo(0,0)` ao renderizar execução; `.day-actions` antes da lista de exercícios; busca e filtros de títulos no perfil com contador; dica amigável na biblioteca.
+- Testes: `tests/e2e-v21.mjs` **24/24 PASS** (novas asserções: `.exec-top` com `position: sticky`; `.day-actions` antes de `.session-preview`); `tests/profile-ranking.mjs` **1/1 OK** (filtros Todos/Desbloqueados/Bloqueados, contador, busca “flexão”, busca sem resultado e reset); `engine 15/15`, `rank-api 1/1`, `rank-api-security OK`, `admin-teacher 1/1`; `build-v21` e `prepare-deploy` regenerados.
+
 ## Atualização v21 (27/12/2026) - segurança do servidor, XP por eventos e limpeza do Pages
 
 - `node tests/engine-v21.test.mjs`: **15/15 PASS**.

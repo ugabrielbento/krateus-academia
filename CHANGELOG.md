@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## [Melhorias de UI/UX da revisão como usuário] — 2026-12-27
+
+### Alterado
+
+- Execução do treino: `.exec-top` agora é uma barra fixa (`position: sticky`) com fundo, borda e sombra, mantendo **‹ Calendário**, data/título/grupos e **Som** sempre acessíveis ao rolar; ao abrir/atualizar a execução a página volta ao topo (`window.scrollTo(0,0)`) em vez de rolar para o conteúdo e esconder o cabeçalho. Em telas ≤560px a barra fica compacta e o título reduz para 20px.
+- Card do dia: o bloco de ação (`.day-actions`, ex.: **Iniciar treino**, **Ver resumo do treino**) passou para antes da lista de exercícios, deixando a ação principal visível sem rolar no celular.
+- Perfil: adicionados campo **Buscar título** e filtros **Todos / Desbloqueados / Bloqueados** com contador “Mostrando X de 100”; busca ignora acentos e maiúsculas; equipar título continua preservando filtro atual; lista vazia mostra “Nenhum título encontrado com esse filtro.”; filtros são redefinidos ao reabrir o perfil.
+- Biblioteca: aviso técnico “revisão humana pendente / nenhum visualizador 3D” substituído por dica de uso (“Use a busca e os filtros… Toque em um exercício para ver o GIF…”).
+- Testes: `tests/e2e-v21.mjs` valida a barra sticky e a ordem CTA antes da lista; `tests/profile-ranking.mjs` valida filtros/busca de títulos e o contador.
+- Nenhuma imagem nova foi gerada (não foi necessário Nano Banana/ChatGPT); as melhorias usam CSS/DOM existentes e as capturas de revisão ficam em `reports/_ui-review/`.
+
 ## [Segurança do servidor, XP por eventos, limpeza do Pages e senha protegida] — 2026-12-27
 
 ### Segurança e servidor

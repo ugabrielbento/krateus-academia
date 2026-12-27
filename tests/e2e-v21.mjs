@@ -278,6 +278,7 @@ await test('home: calendário é a tela inicial, sem boas-vindas, dia atual dest
   assert.match(await page.locator('#dayDetails').innerText(), /6 exercícios · 18 séries/);
   assert.doesNotMatch(await page.locator('#dayDetails').innerText(), /GIF disponível/i, 'texto GIF disponível removido da prévia');
   assert.ok(await page.locator('#dayDetails [data-action="start-session"]').isVisible(), 'botão Iniciar treino');
+  assert.ok(await page.locator('#dayDetails .day-actions').evaluate(el => Boolean(el.compareDocumentPosition(el.parentElement.querySelector('.session-preview')) & Node.DOCUMENT_POSITION_FOLLOWING)), 'CTA de iniciar treino aparece antes da lista de exercícios');
   assert.match(await page.locator('#dayDetails .chip').first().innerText(), /Disponível para iniciar/);
   assert.equal(await page.locator('#calendarGrid .cal-day.is-today').count(), 1);
   assert.equal(await page.locator('#calendarGrid .cal-day.is-today').getAttribute('data-date'), '2026-12-09');
@@ -300,6 +301,7 @@ await test('treino: iniciar, série decimal, descanso, edição sem duplicar, re
   await page.locator('#dayDetails [data-action="start-session"]').click();
   await page.waitForTimeout(500);
   assert.equal(await page.locator('#executionView').isVisible(), true);
+  assert.equal(await page.locator('.exec-top').evaluate(el => getComputedStyle(el).position), 'sticky', 'barra de topo do treino fica fixa ao rolar');
   assert.equal(await page.locator('#execTitle').innerText(), 'Quadríceps e panturrilhas');
   assert.equal(await page.locator('#nameEx').innerText(), 'Prensa de pernas (leg press)');
   assert.equal(await page.locator('#exCounter').innerText(), 'Exercício 1 de 6');

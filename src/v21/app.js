@@ -190,7 +190,7 @@
   }
   const state = loadState();
   let today = todayStr();
-  const ui = { view: 'home', authMode: 'login', month: monthKeyOf(today), selectedDate: today, currentExIndex: 0, editingSet: null, completedSessionId: null, busy: false, planDirty: false };
+  const ui = { view: 'home', authMode: 'login', month: monthKeyOf(today), selectedDate: today, currentExIndex: 0, editingSet: null, completedSessionId: null, busy: false, planDirty: false, titleFilter: 'all', titleQuery: '' };
   let adminUsersCache = []; let adminLoading = false; let adminError = '';
 
   function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { toast('Não foi possível salvar neste navegador.'); } }
@@ -1068,9 +1068,9 @@
       <h2>${esc(dayTitle)}</h2>
       ${groups.length ? `<div class="chip-row">${groups.map(g => `<span class="chip group-chip">${esc(g)}</span>`).join('')}${shownDay?.exercises.length ? `<span class="chip subtle">${shownDay.exercises.length} exercícios · ${shownDay.totalSets} séries</span>` : ''}</div>` : ''}
       ${planMeta ? `<p class="plan-meta">${esc(planMeta)} ${cycleBadge}</p>` : ''}
+      ${action ? `<div class="day-actions">${action}</div>` : ''}
       ${listHtml}
-      ${note ? `<p class="day-note">${esc(note)}</p>` : ''}
-      ${action ? `<div class="day-actions">${action}</div>` : ''}`;
+      ${note ? `<p class="day-note">${esc(note)}</p>` : ''}`;
   }
   let exerciseHoverTimer = null, exerciseHoverCurrent = null;
   function hideExercisePreview() {
@@ -1402,17 +1402,29 @@
     const nextHtml = next
       ? `<p class="profile-next" id="profileNextTitle">Próximo título: <b>${esc(next.name)}</b> <span class="title-chip tier-${next.tier}">${esc(TitlesNS.TIERS[next.tier].label)}</span> · faltam <b>${fmtNum(next.xpMin - state.xp)} XP</b></p>`
       : '<p class="profile-next" id="profileNextTitle">Todos os 100 títulos desbloqueados. Lenda absoluta!</p>';
-    const titlesHtml = TitlesNS.TITLES.map(t => {
+    const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const titleFilter = ['all', 'unlocked', 'locked'].includes(ui.titleFilter) ? ui.titleFilter : 'all';
+    const titleQuery = String(ui.titleQuery || '').trim();
+    const visibleTitles = TitlesNS.TITLES.filter(t => {
+      const isUnlocked = state.xp >= t.xpMin;
+      if (titleFilter === 'unlocked' && !isUnlocked) return false;
+      if (titleFilter === 'locked' && isUnlocked) return false;
+      if (!titleQuery) return true;
+      return fold(`${t.name} ${t.tier} ${TitlesNS.TIERS[t.tier].label}`).includes(fold(titleQuery));
+    });
+    const titlesHtml = visibleTitles.length ? visibleTitles.map(t => {
       const isUnlocked = state.xp >= t.xpMin; const isEquipped = Boolean(equipped && equipped.id === t.id);
       const action = isEquipped ? '<button type="button" class="ghost compact title-action" disabled>Em uso</button>' : isUnlocked ? `<button type="button" class="ghost compact title-action" data-equip-title="${t.id}">Equipar</button>` : '';
       return `<li class="title-card tier-${t.tier} ${isUnlocked ? 'unlocked' : 'locked'}${isEquipped ? ' equipped' : ''}" data-title="${t.id}"><span class="title-tier">${esc(TitlesNS.TIERS[t.tier].label)}</span><b>${esc(t.name)}</b><small>${isUnlocked ? (isEquipped ? 'Em uso no perfil e no ranking' : 'Desbloqueado') : `Faltam ${fmtNum(t.xpMin - state.xp)} XP`}</small>${action}</li>`;
-    }).join('');
+    }).join('') : '<li class="title-empty">Nenhum título encontrado com esse filtro.</li>';
+    const titleToolsHtml = `<div class="title-tools"><input id="titleSearch" type="search" maxlength="60" autocomplete="off" placeholder="Buscar título…" aria-label="Buscar título" value="${esc(ui.titleQuery || '')}"><div class="title-filters" role="group" aria-label="Filtrar títulos">${[['all', `Todos (${TitlesNS.TITLES.length})`], ['unlocked', `Desbloqueados (${unlocked.length})`], ['locked', `Bloqueados (${TitlesNS.TITLES.length - unlocked.length})`]].map(([key, label]) => `<button type="button" class="title-filter${titleFilter === key ? ' active' : ''}" data-title-filter="${key}" aria-pressed="${titleFilter === key}">${label}</button>`).join('')}</div><small id="titleShown" class="mini-muted">Mostrando ${visibleTitles.length} de ${TitlesNS.TITLES.length}</small></div>`;
     box.innerHTML = `<div class="profile-hero"><span class="profile-avatar" aria-hidden="true">${esc(initials)}</span><div><h3 id="profileName">${esc(who.full)}</h3><p class="profile-title">${equipped ? `<span class="title-chip tier-${equipped.tier}" id="equippedTitleChip">${esc(equipped.name)}</span>` : '<span class="muted" id="equippedTitleNone">Sem título equipado</span>'}</p><small>${esc(accountHint)}</small></div></div>
       <div class="profile-stats"><div><b>${fmtNum(state.xp)}</b><small>XP total</small></div><div><b>${streak}</b><small>ofensiva</small></div><div><b>${unlocked.length}/100</b><small>títulos</small></div><div><b>${onlineActive && Number.isFinite(online.rank) ? '#' + online.rank : '—'}</b><small>ranking online</small></div></div>
       <section class="profile-section" aria-label="Ranking da academia"><h4>Ranking da academia</h4>${onlineHtml}${rankingNote}${rankingHtml}</section>
-      <section class="profile-section" aria-label="Títulos do perfil"><h4>Títulos do perfil <span class="chip subtle" id="titleCount">${unlocked.length} de 100</span></h4>${nextHtml}<div class="title-progress"><progress max="${TitlesNS.TITLES.length}" value="${unlocked.length}" aria-label="Títulos desbloqueados"></progress><small class="muted">${unlocked.length}/100 desbloqueados</small></div><p class="plan-help">Os títulos desbloqueiam pelo XP acumulado e não gastam seu XP. Toque em “Equipar” para exibir no perfil e no ranking.</p><ul class="title-list" id="titleList">${titlesHtml}</ul></section>`;
+      <section class="profile-section" aria-label="Títulos do perfil"><h4>Títulos do perfil <span class="chip subtle" id="titleCount">${unlocked.length} de 100</span></h4>${nextHtml}<div class="title-progress"><progress max="${TitlesNS.TITLES.length}" value="${unlocked.length}" aria-label="Títulos desbloqueados"></progress><small class="muted">${unlocked.length}/100 desbloqueados</small></div><p class="plan-help">Os títulos desbloqueiam pelo XP acumulado e não gastam seu XP. Toque em “Equipar” para exibir no perfil e no ranking.</p>${titleToolsHtml}<ul class="title-list" id="titleList">${titlesHtml}</ul></section>`;
   }
   function openProfile() {
+    ui.titleFilter = 'all'; ui.titleQuery = '';
     renderProfile(); const dlg = $('#profileDialog'); if (dlg && !dlg.open) dlg.showModal();
     if (API_AVAILABLE) {
       (async () => { if (state.online?.token) await syncOnlineProfile(); await refreshRanking(); })();
@@ -1848,7 +1860,7 @@
     prev.disabled = idx <= 0; next.disabled = !allDone || idx >= session.exercises.length - 1;
     prev.className = 'ghost'; next.className = 'ghost';
     if ($('#saved')) $('#saved').textContent = '';
-    $('#execContent').scrollIntoView?.({ block: 'start' });
+    window.scrollTo?.(0, 0);
     renderHeader();
   }
   function render() {
@@ -2032,11 +2044,20 @@
       else if (btn.dataset.adminAction === 'set-role') await setAdminUserRole(btn.dataset.userId, btn.dataset.role);
     });
     $('#profileContent').addEventListener('click', async e => {
+      const filterBtn = e.target.closest('[data-title-filter]');
+      if (filterBtn) { ui.titleFilter = filterBtn.dataset.titleFilter; renderProfile(); return; }
       const equipBtn = e.target.closest('[data-equip-title]');
       if (equipBtn) { equipTitle(equipBtn.dataset.equipTitle); return; }
       const btn = e.target.closest('button'); if (!btn) return;
       if (btn.id === 'refreshRankBtn') { if (state.online?.token) await syncOnlineProfile(); await refreshRanking(); }
       else if (btn.id === 'activateRankBtn') { await activateFromProfile(); }
+    });
+    $('#profileContent').addEventListener('input', e => {
+      if (e.target?.id !== 'titleSearch') return;
+      const pos = typeof e.target.selectionStart === 'number' ? e.target.selectionStart : e.target.value.length;
+      ui.titleQuery = e.target.value;
+      renderProfile();
+      const input = $('#titleSearch'); if (input) { input.focus(); try { input.setSelectionRange(pos, pos); } catch { /* tipo de input sem seleção */ } }
     });
     $('#progressContent').addEventListener('click', e => {
       const btn = e.target.closest('button'); if (!btn) return;
