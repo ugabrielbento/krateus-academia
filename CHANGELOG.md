@@ -2,10 +2,10 @@
 
 ## [Ícones do dock e som gerados com Nano Banana (Gemini)] — 2026-12-27
 
-- **8 ícones originais gerados no Nano Banana** pelo navegador autenticado (Gemini), no mesmo estilo visual (traço laranja `#ff931e` com acento ciano, fundo azul-marinho): `nav-home`, `nav-library`, `nav-anatomy`, `nav-imc`, `nav-profile`, `nav-teacher`, `nav-admin` e `icon-sound`, salvos em `assets/brand/ui/*.webp` (128×128, recortados para o símbolo preencher o quadro).
+- **8 ícones originais gerados no Nano Banana** pelo navegador autenticado (Gemini), no mesmo estilo visual (traço laranja `#ff931e` com acento ciano, fundo azul-marinho): `nav-home`, `nav-library`, `nav-anatomy`, `nav-imc`, `nav-profile`, `nav-teacher`, `nav-admin` e `icon-sound`, salvos em `assets/brand/ui/*.webp`. **Refinados em 256×256** a partir das artes originais de 1024×1024 (recorte central de 488px com downscale de alta qualidade, sem o upscale intermediário da versão 128px), deixando traços e brilho nítidos em telas de alta densidade.
 - **Integração offline:** `scripts/build-v21.mjs` lê os WebP e substitui os placeholders `/*__ICON_*__*/` por data URIs; o dock e o controle Som usam `<img class="dock-ico">` no lugar dos SVGs inline.
 - **Tamanhos:** ícones do dock com 34px no desktop e 30px no mobile (rótulo continua abaixo); ícone do Som com 24px; `border-radius` e `object-fit:cover` para manter o recorte limpo.
-- **Testes e capturas:** E2E valida 5 `.dock-ico` visíveis e carregamento das imagens (`naturalWidth > 0`); novas capturas em `reports/_ui-review/35`–`37`; console limpo em desktop e mobile. Suíte completa executada após a troca (ver `docs/TESTES.md`).
+- **Testes e capturas:** E2E valida 5 `.dock-ico` visíveis e carregamento das imagens (`naturalWidth = 256`); novas capturas em `reports/_ui-review/35`–`39`, incluindo zoom do dock em desktop e mobile com alta densidade; console limpo. Suíte completa executada após a troca (ver `docs/TESTES.md`).
 
 ## [Ajustes das Leis de UX (laws-of-ux) aplicados] — 2026-12-27
 
