@@ -42,4 +42,13 @@ deploy/
 .superpowers/
 assets/reference/
 reports/_*
+reports/arm-circles-3d/
+reports/leg-press/
+reports/v21-gallery-3d/
+reports/build-v21.json
+reports/e2e-v21.json
+reports/gif-fallback-report.json
+reports/gif-internet-report.json
+reports/gif-missing-report.json
+reports/v20-ui.json
 sources/received-*/
