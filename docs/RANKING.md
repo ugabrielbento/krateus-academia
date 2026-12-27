@@ -9,7 +9,7 @@ $env:KRATEUS_ADMIN_LOGIN='admin'; $env:KRATEUS_ADMIN_PASSWORD='troque-esta-senha
 node scripts/rank-server.mjs        # serve o app + API em http://127.0.0.1:8770/
 ```
 
-- `KRATEUS_ADMIN_LOGIN` aceita usuário/e-mail ou CPF; `KRATEUS_ADMIN_PASSWORD` (mínimo 6) cria/atualiza a conta staff com papel `admin` a cada inicialização e rebaixa para `student` qualquer admin antigo que não seja esse login, limpando o token antigo. Sem essas variáveis, o login administrativo fica desativado, nenhum admin permanece e o painel admin não carrega usuários. `KRATEUS_ADMIN_NAME`/`KRATEUS_ADMIN_SURNAME` definem o nome exibido.
+- `KRATEUS_ADMIN_LOGIN` aceita usuário/e-mail ou CPF; `KRATEUS_ADMIN_PASSWORD` (mínimo 8, até 128, sem caracteres de controle) cria/atualiza a conta staff com papel `admin` a cada inicialização e rebaixa para `student` qualquer admin antigo que não seja esse login, limpando o token antigo. Sem essas variáveis, o login administrativo fica desativado, nenhum admin permanece e o painel admin não carrega usuários. `KRATEUS_ADMIN_NAME`/`KRATEUS_ADMIN_SURNAME` definem o nome exibido.
 - A tela inicial é o **login**; “Criar conta” só aparece ao clicar no link. Todo cadastro nasce com papel `student` (aluno); não existe mais a opção “Sou professor(a)” no cadastro.
 
 - `PORT` muda a porta (padrão `8770`).
@@ -41,7 +41,9 @@ O `profile` retornado contém `{ name, surname, xp, streak, role, rank, score, e
 - No app local, contas novas por CPF guardam apenas `loginHash` SHA-256 com salt; o CPF não fica em texto puro nem como máscara no `localStorage` ou na interface. Contas antigas com CPF em texto puro migram para hash no primeiro login.
 - Ao **apagar o histórico**, o app zera XP, baús, ofensiva, título equipado e eventos pendentes localmente e envia `reset: true`; o servidor zera `xp`, `score`, `streak`, `equipped_title`, `last_active_date` e apaga os `xp_events` do usuário. Como os títulos dependem do XP atual, todos voltam a ficar bloqueados e o ranking reflete o zero.
 - Senhas usam `scrypt` assíncrono + salt aleatório no servidor e SHA-256 + salt no app offline (conta local). Sessões usam token aleatório de 32 bytes; o banco guarda apenas o hash do token e a expiração (30 dias). Cada login rotaciona o token e invalida a sessão anterior; `/api/logout` revoga o token no servidor e o app limpa o token local ao sair.
-- Login/registro/login admin têm limite de 60 tentativas por minuto por IP (`429` com `Retry-After: 60`); `/api/sync` tem limite de 120 chamadas por minuto por IP.
+- Login/registro/login admin têm limite de 60 tentativas por minuto por IP (`429` com `Retry-After: 60`); `/api/sync` tem limite de 120 chamadas por minuto por IP. Além disso, 8 senhas erradas seguidas para o mesmo CPF/login bloqueiam novas tentativas por 10 minutos (`429` com `Retry-After: 600`), e o contador zera no login correto.
+- Senhas de cadastro exigem de 8 a 128 caracteres, com pelo menos uma letra e um número, sem caracteres de controle; a senha é tratada sempre como dado opaco (nunca interpolada em SQL, HTML ou comando; consultas usam prepared statements e scrypt com salt). O campo de senha tem `maxlength=128`.
+- Cabeçalhos de segurança nas respostas: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` e `Referrer-Policy: no-referrer`.
 - O ranking público mostra apenas nome, sobrenome, título equipado, pontos e ofensiva.
 - Isto é uma API local para uso no mesmo computador/rede confiável. Para internet: publique atrás de HTTPS, troque o segredo, use rate limit externo também e não exponha o SQLite. O servidor não tem CORS aberto (same-origin).
 

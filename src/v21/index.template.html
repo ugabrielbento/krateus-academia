@@ -54,7 +54,7 @@
         <input id="loginId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Ex.: 123.456.789-00, usuario ou nome@email.com">
         <label for="loginPass">Senha</label>
         <div class="password-field">
-          <input id="loginPass" type="password" autocomplete="current-password" placeholder="Sua senha">
+          <input id="loginPass" type="password" autocomplete="current-password" maxlength="128" placeholder="Sua senha">
           <button type="button" class="toggle-pass" data-toggle-pass="loginPass" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
         </div>
         <small id="loginAccountHint" class="plan-help"></small>
@@ -68,14 +68,14 @@
         <input id="signupSurname" type="text" autocomplete="family-name" maxlength="40" placeholder="Seu sobrenome">
         <label for="signupId">CPF, usuário ou e-mail</label>
         <input id="signupId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Ex.: 123.456.789-00, usuario ou nome@email.com">
-        <label for="signupPass">Senha (mínimo 6 caracteres)</label>
+        <label for="signupPass">Senha (mínimo 8 caracteres, com letras e números)</label>
         <div class="password-field">
-          <input id="signupPass" type="password" autocomplete="new-password" placeholder="Crie uma senha">
+          <input id="signupPass" type="password" autocomplete="new-password" maxlength="128" placeholder="Crie uma senha">
           <button type="button" class="toggle-pass" data-toggle-pass="signupPass" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
         </div>
         <label for="signupPass2">Confirmar senha</label>
         <div class="password-field">
-          <input id="signupPass2" type="password" autocomplete="new-password" placeholder="Repita a senha">
+          <input id="signupPass2" type="password" autocomplete="new-password" maxlength="128" placeholder="Repita a senha">
           <button type="button" class="toggle-pass" data-toggle-pass="signupPass2" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
         </div>
         <p id="signupError" class="form-error" role="alert"></p>

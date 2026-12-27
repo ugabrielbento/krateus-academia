@@ -14,7 +14,7 @@ const outDir = path.join(root, 'reports'); fs.mkdirSync(outDir, { recursive: tru
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'krateus-admin-'));
 const srv = await startRankServer({
   port: 0, dbPath: path.join(tmp, 'rank.sqlite'), secret: 'admin-e2e-secret-0123456789abcdef',
-  dateProvider: () => '2026-12-09', adminLogin: 'admin', adminPassword: 'adminpass', adminName: 'Administrador', adminSurname: 'Krateus',
+  dateProvider: () => '2026-12-09', adminLogin: 'admin', adminPassword: 'adminpass1', adminName: 'Administrador', adminSurname: 'Krateus',
 });
 const browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
 let adminCtx = null, candCtx = null, extraAdminCtx = null, extraTeacherCtx = null, ok = false;
@@ -39,7 +39,7 @@ try {
   await ap.locator('#showSignupBtn').click(); await ap.waitForTimeout(60);
   assert.equal(await ap.locator('#signupForm').isVisible(), true);
   await ap.locator('#signupName').fill('Administrador'); await ap.locator('#signupSurname').fill('Krateus');
-  await ap.locator('#signupId').fill('admin'); await ap.locator('#signupPass').fill('adminpass'); await ap.locator('#signupPass2').fill('adminpass');
+  await ap.locator('#signupId').fill('admin'); await ap.locator('#signupPass').fill('adminpass1'); await ap.locator('#signupPass2').fill('adminpass1');
   await ap.locator('#signupForm button[type=submit]').click();
   await ap.locator('#adminView').waitFor({ state: 'visible' });
   let st = await ap.evaluate(() => window.KrateusApp.getState());
@@ -61,11 +61,11 @@ try {
   const staleHash = 'sha256:' + crypto.createHash('sha256').update(st.auth.account.salt + ':senha-antiga').digest('hex');
   await ap.evaluate(hash => { const raw = JSON.parse(localStorage.getItem('kfsetsV8')); raw.auth.account.passwordHash = hash; raw.auth.signedIn = false; localStorage.setItem('kfsetsV8', JSON.stringify(raw)); }, staleHash);
   await ap.reload({ waitUntil: 'load' }); await ap.waitForTimeout(300);
-  await ap.locator('#loginId').fill('admin'); await ap.locator('#loginPass').fill('adminpass');
+  await ap.locator('#loginId').fill('admin'); await ap.locator('#loginPass').fill('adminpass1');
   await ap.locator('#loginForm button[type=submit]').click(); await ap.locator('#adminView').waitFor({ state: 'visible' });
   st = await ap.evaluate(() => window.KrateusApp.getState());
   assert.equal(st.auth.account.role, 'admin', 'senha atual do servidor mantém o papel admin');
-  assert.equal(st.auth.account.passwordHash, 'sha256:' + crypto.createHash('sha256').update(st.auth.account.salt + ':adminpass').digest('hex'), 'hash local atualizado para a senha nova');
+  assert.equal(st.auth.account.passwordHash, 'sha256:' + crypto.createHash('sha256').update(st.auth.account.salt + ':adminpass1').digest('hex'), 'hash local atualizado para a senha nova');
   await ap.locator('#logoutBtn').click(); await ap.waitForTimeout(120);
   // 1c) senha antiga que ainda bate no hash local mas o servidor recusa: não entra no painel sem sessão
   const oldLocalHash = 'sha256:' + crypto.createHash('sha256').update(st.auth.account.salt + ':senha-antiga').digest('hex');
@@ -78,7 +78,7 @@ try {
   assert.match(await ap.locator('#loginError').innerText(), /senha da conta staff foi alterada/);
   assert.equal(await ap.locator('#adminView').isHidden(), true);
   assert.equal(await ap.locator('#loginForm').isVisible(), true);
-  await ap.locator('#loginId').fill('admin'); await ap.locator('#loginPass').fill('adminpass');
+  await ap.locator('#loginId').fill('admin'); await ap.locator('#loginPass').fill('adminpass1');
   await ap.locator('#loginForm button[type=submit]').click(); await ap.locator('#adminView').waitFor({ state: 'visible' });
   await ap.locator('#adminUserList').waitFor({ state: 'visible' });
   await ap.locator('#logoutBtn').click(); await ap.waitForTimeout(120);
@@ -100,7 +100,7 @@ try {
   assert.equal(await cp.locator('#loginForm').isVisible(), true);
 
   // 3) Admin entra e promove Carlos a professor (única forma de virar professor)
-  await ap.locator('#loginId').fill('admin'); await ap.locator('#loginPass').fill('adminpass');
+  await ap.locator('#loginId').fill('admin'); await ap.locator('#loginPass').fill('adminpass1');
   await ap.locator('#loginForm button[type=submit]').click(); await ap.locator('#adminView').waitFor({ state: 'visible' });
   await ap.locator('#adminUserList').waitFor({ state: 'visible' }); await ap.waitForTimeout(150);
   let carlosRow = ap.locator('.admin-user').filter({ hasText: 'Carlos Mendes' });
@@ -129,7 +129,7 @@ try {
   const fa = await fresh(); extraAdminCtx = fa.ctx; const fap = fa.page;
   assert.equal(await fap.locator('#loginForm').isVisible(), true, 'navegador novo abre no login');
   assert.equal(await fap.locator('#loginAccountHint').innerText(), '', 'sem conta local ainda');
-  await fap.locator('#loginId').fill('admin'); await fap.locator('#loginPass').fill('adminpass');
+  await fap.locator('#loginId').fill('admin'); await fap.locator('#loginPass').fill('adminpass1');
   const tp = fap.locator('.toggle-pass[data-toggle-pass="loginPass"]');
   await tp.click();
   assert.equal(await fap.locator('#loginPass').getAttribute('type'), 'text', 'botão Mostrar revela a senha digitada');

@@ -20,6 +20,14 @@
 - Falha de rede ao **apagar histórico online** zerava o local, mas a próxima sincronização trazia o XP antigo do servidor de volta. Agora existe `pendingServerReset`: o reset fica pendente, não hidrata XP antigo e é enviado/limpo na próxima sincronização bem-sucedida; coberto em `tests/profile-ranking.mjs` com falha de rede simulada.
 - Eventos de XP pendentes são enviados em lotes de até 200 por sincronização (evita 400 em sessões longas offline).
 
+### Segurança da senha e do login (revisão 27/12)
+
+- Senhas de cadastro passam a exigir 8–128 caracteres, ao menos uma letra e um número e nenhum caractere de controle, tanto no cliente quanto no servidor; campos de senha limitados a 128 caracteres; admin por ambiente exige mínimo 8 e sem controle.
+- Bloqueio temporário por conta: 8 senhas erradas seguidas para o mesmo CPF/login retornam `429` por 10 minutos (`Retry-After: 600`), zerando no acerto; continua valendo o limite de 60 tentativas/min por IP nas rotas de autenticação.
+- Revisão de injeção: senhas e logins com payloads de SQL, shell (`$(...)`, crases) e `<script>` são tratados como texto opaco (prepared statements + scrypt + JSON), nunca executados nem refletidos; nome com HTML continua recusado; e-mail de login restrito a caracteres seguros.
+- Cabeçalhos `X-Frame-Options: DENY` e `Referrer-Policy: no-referrer` adicionados às respostas do servidor.
+- Testes de segurança ampliados em `tests/rank-api-security.test.mjs` (política de senha, injeção em login/cadastro/admin login, lockout por conta, cabeçalhos) e mensagem de senha mínima atualizada no E2E (`tests/e2e-v21.mjs`).
+
 ## [Login com senha staff atualizada e aviso no GitHub Pages estático] — 2026-12-26
 
 ### Corrigido

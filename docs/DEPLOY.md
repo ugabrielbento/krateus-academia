@@ -43,7 +43,7 @@ node scripts/rank-server.mjs          # http://127.0.0.1:8770/
 | `DATA_DIR` | Pasta persistente para banco/segredo | `/data` |
 | `KRATEUS_DB_PATH` | Caminho explícito do SQLite (opcional) | `/data/krateus-rank.sqlite` |
 | `KRATEUS_ADMIN_LOGIN` | Login da conta staff/admin (usuário, e-mail ou CPF) | `admin` |
-| `KRATEUS_ADMIN_PASSWORD` | Senha da conta staff/admin (mín. 6; troque) | valor forte gerado |
+| `KRATEUS_ADMIN_PASSWORD` | Senha da conta staff/admin (mín. 8; troque) | valor forte gerado |
 | `KRATEUS_ADMIN_NAME` | Nome exibido do admin/staff | `Administrador` |
 | `KRATEUS_ADMIN_SURNAME` | Sobrenome exibido do admin/staff | `Krateus` |
 

@@ -30,7 +30,7 @@
   const normalizeAnatomy = t => t === 'female' ? 'female' : 'male';
 
   // ---------------- Conta local (offline) e cadastro rápido ----------------
-  const AUTH_MIN_PASSWORD = 6;
+  const AUTH_MIN_PASSWORD = 8;
   const cleanName = raw => String(raw ?? '').trim().replace(/\s+/g, ' ');
   const validNamePart = v => v.length >= 2 && v.length <= 40 && /^[\p{L}][\p{L}\s'.-]*$/u.test(v);
   const accountPublicLabel = account => {
@@ -50,12 +50,20 @@
     };
     return check(9) === Number(cpf[9]) && check(10) === Number(cpf[10]);
   }
+  function passwordProblem(raw) {
+    const password = String(raw ?? '');
+    if (password.length < AUTH_MIN_PASSWORD) return `A senha precisa ter pelo menos ${AUTH_MIN_PASSWORD} caracteres.`;
+    if (password.length > 128) return 'A senha pode ter no máximo 128 caracteres.';
+    if (/[\u0000-\u001f\u007f]/.test(password)) return 'A senha não pode conter caracteres de controle.';
+    if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return 'A senha precisa ter pelo menos uma letra e um número.';
+    return '';
+  }
   function normalizeLogin(raw) {
     const value = String(raw ?? '').trim();
     if (!value) return { error: 'Informe CPF, usuário ou e-mail.' };
     if (value.includes('@')) {
       const login = value.toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(login)) return { error: 'E-mail inválido. Confira o endereço.' };
+      if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(login)) return { error: 'E-mail inválido. Confira o endereço.' };
       return { login, type: 'email' };
     }
     if (/^[\d.\-\s]+$/.test(value)) {
@@ -373,7 +381,8 @@
     if (!validNamePart(surname)) { err.textContent = 'Informe seu sobrenome (de 2 a 40 letras).'; $('#signupSurname').focus(); return; }
     const id = normalizeLogin($('#signupId').value); if (id.error) { err.textContent = id.error; return; }
     const pass = $('#signupPass').value, pass2 = $('#signupPass2').value;
-    if (pass.length < AUTH_MIN_PASSWORD) { err.textContent = `A senha precisa ter pelo menos ${AUTH_MIN_PASSWORD} caracteres.`; return; }
+    const problem = passwordProblem(pass);
+    if (problem) { err.textContent = problem; return; }
     if (pass !== pass2) { err.textContent = 'As senhas não coincidem. Repita a mesma senha.'; return; }
     const btn = $('#signupForm button[type=submit]'); if (btn) btn.disabled = true;
     try {
@@ -1423,7 +1432,7 @@
     if (!validNamePart(surname)) { if (msg) msg.textContent = 'Informe seu sobrenome (de 2 a 40 letras).'; return; }
     const id = normalizeLogin($('#rankCpf')?.value);
     if (id.error || id.type !== 'cpf') { if (msg) msg.textContent = id.error && /CPF/.test(id.error) ? id.error : 'Informe um CPF válido com 11 dígitos.'; return; }
-    if (pass.length < AUTH_MIN_PASSWORD) { if (msg) msg.textContent = `Informe sua senha (mínimo ${AUTH_MIN_PASSWORD} caracteres).`; return; }
+    if (!pass) { if (msg) msg.textContent = 'Informe sua senha.'; return; }
     const btn = $('#activateRankBtn'); if (btn) btn.disabled = true;
     const res = await activateRankingAccount(id.login, pass, name, surname);
     if (btn) btn.disabled = false;

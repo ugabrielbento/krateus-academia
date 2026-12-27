@@ -17,7 +17,7 @@ async function api(baseUrl, route, { method = 'GET', body = null, token = null }
   return { status: res.status, data, headers: res.headers };
 }
 
-let mainSrv = null, expSrv = null, rlSrv = null, oldAdminSrv = null, newAdminSrv = null, noAdminSrv = null;
+let mainSrv = null, expSrv = null, rlSrv = null, lockSrv = null, oldAdminSrv = null, newAdminSrv = null, noAdminSrv = null;
 try {
   const mainDir = tempDir();
   mainSrv = await startRankServer({ port: 0, dbPath: path.join(mainDir, 'rank.sqlite'), secret: 'sec-secret-0123456789abcdef0123456789', dateProvider: () => '2026-12-09', adminLogin: 'admin', adminPassword: 'adminpass' });
@@ -49,6 +49,39 @@ try {
   assert.equal(r.status, 200); assert.equal(r.data.profile.xp, 0);
   r = await api(base, '/api/sync', { method: 'POST', token: userToken, body: { name: 'Ana', surname: 'Souza', streak: 1, equippedTitle: null, events: [{ id: 'chest:w1', xp: 50 }] } });
   assert.equal(r.status, 200); assert.equal(r.data.profile.xp, 50, 'reset limpa o histórico de eventos e permite novo evento');
+
+  // política de senha, injeção (SQL/comando/script) tratada como dado e nome com HTML recusado
+  for (const weak of ['12345678', 'abcdefgh', 'Abc1', 'Abcdefgh']) {
+    r = await api(base, '/api/register', { method: 'POST', body: { cpf: '111.444.777-35', name: 'Lucas', surname: 'Teste', password: weak } });
+    assert.equal(r.status, 400, 'senha fraca recusada: ' + weak);
+  }
+  const evilPass = "Ab1'; DROP TABLE users;-- $(id) `whoami` <script>alert(1)</script>";
+  r = await api(base, '/api/register', { method: 'POST', body: { cpf: '111.444.777-35', name: 'Lucas', surname: 'Teste', password: evilPass } });
+  assert.equal(r.status, 201, 'senha com payload é tratada como texto comum');
+  assert.ok(!JSON.stringify(r.data).includes('DROP TABLE') && !JSON.stringify(r.data).includes(evilPass), 'senha nunca é refletida na resposta');
+  r = await api(base, '/api/login', { method: 'POST', body: { cpf: '111.444.777-35', password: evilPass } });
+  assert.equal(r.status, 200, 'login funciona com a senha literal, sem executar nada');
+  for (const attempt of ["' OR 1=1--", "' OR '1'='1", 'admin"--', '$(whoami)', '`id`', '<script>alert(1)</script>']) {
+    r = await api(base, '/api/login', { method: 'POST', body: { cpf: '111.444.777-35', password: attempt } });
+    assert.ok(r.status === 401 || r.status === 429, 'injeção não autentica: ' + attempt);
+  }
+  r = await api(base, '/api/admin/login', { method: 'POST', body: { login: "admin' OR '1'='1", password: "' OR 1=1--" } });
+  assert.ok(r.status === 401 || r.status === 429, 'injeção no login admin não autentica');
+  r = await api(base, '/api/register', { method: 'POST', body: { cpf: '529.982.247-25', name: '<img src=x onerror=alert(1)>', surname: 'Teste', password: 'senha123' } });
+  assert.equal(r.status, 400, 'nome com HTML é recusado');
+  r = await api(base, '/api/ranking'); assert.equal(r.status, 200, 'ranking/tabelas continuam funcionando depois das tentativas');
+  assert.equal(r.headers.get('x-frame-options'), 'DENY'); assert.equal(r.headers.get('referrer-policy'), 'no-referrer');
+
+  // bloqueio temporário da conta após 8 senhas erradas
+  lockSrv = await startRankServer({ port: 0, dbPath: path.join(tempDir(), 'lock.sqlite'), secret: 'lock-secret-0123456789abcdef0123456789', dateProvider: () => '2026-12-09', authRateLimit: 200 });
+  r = await api(lockSrv.url, '/api/register', { method: 'POST', body: { cpf: '529.982.247-25', name: 'Bia', surname: 'Lima', password: 'senha123' } });
+  assert.equal(r.status, 201);
+  for (let i = 0; i < 8; i++) {
+    r = await api(lockSrv.url, '/api/login', { method: 'POST', body: { cpf: '529.982.247-25', password: 'errada' + i + 'x' } });
+    assert.equal(r.status, 401, 'tentativa errada ' + (i + 1));
+  }
+  r = await api(lockSrv.url, '/api/login', { method: 'POST', body: { cpf: '529.982.247-25', password: 'senha123' } });
+  assert.equal(r.status, 429, 'conta bloqueada temporariamente após 8 erros'); assert.match(r.data.error, /Muitas tentativas de senha/);
 
   // token expirado é recusado
   expSrv = await startRankServer({ port: 0, dbPath: path.join(tempDir(), 'exp.sqlite'), secret: 'exp-secret-0123456789abcdef0123456789', dateProvider: () => '2026-12-09', adminLogin: 'admin', adminPassword: 'adminpass', tokenTtlMs: 60 });
@@ -84,8 +117,8 @@ try {
   r = await api(noAdminSrv.url, '/api/admin/users', { token: newAdminToken }); assert.equal(r.status, 401, 'sem admin configurado, token admin antigo não vale');
   r = await api(noAdminSrv.url, '/api/admin/login', { method: 'POST', body: { login: 'adminB', password: 'adminpassB' } }); assert.equal(r.status, 401);
 
-  console.log('Rank API segurança: OK (logout, token expirado, rate limit, eventos de XP idempotentes e troca de admin)');
+  console.log('Rank API segurança: OK (logout, token expirado, rate limit, lockout, injeção, política de senha, eventos de XP idempotentes e troca de admin)');
 } finally {
-  for (const s of [mainSrv, expSrv, rlSrv, oldAdminSrv, newAdminSrv, noAdminSrv]) { try { await s?.close(); } catch { /* já fechado */ } }
+  for (const s of [mainSrv, expSrv, rlSrv, lockSrv, oldAdminSrv, newAdminSrv, noAdminSrv]) { try { await s?.close(); } catch { /* já fechado */ } }
   for (const d of dirs) fs.rmSync(d, { recursive: true, force: true });
 }

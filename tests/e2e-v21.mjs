@@ -130,7 +130,7 @@ await test('conta local: cadastro com CPF, onboarding mulher/glúteos, plano sem
   assert.match(await page.locator('#signupError').innerText(), /CPF inválido/);
   await page.locator('#signupId').fill('529.982.247-25'); await page.locator('#signupPass').fill('123'); await page.locator('#signupPass2').fill('123');
   await jsClick(page.locator('#signupForm button[type=submit]')); await page.waitForTimeout(80);
-  assert.match(await page.locator('#signupError').innerText(), /pelo menos 6 caracteres/);
+  assert.match(await page.locator('#signupError').innerText(), /pelo menos 8 caracteres/);
   await page.locator('#signupPass').fill('segredo1'); await page.locator('#signupPass2').fill('segredo2');
   await jsClick(page.locator('#signupForm button[type=submit]')); await page.waitForTimeout(80);
   assert.match(await page.locator('#signupError').innerText(), /não coincidem/);

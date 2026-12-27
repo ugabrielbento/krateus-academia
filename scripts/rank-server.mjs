@@ -20,6 +20,8 @@ const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const AUTH_RATE_LIMIT = 60;
 const SYNC_RATE_LIMIT = 120;
 const AUTH_RATE_WINDOW_MS = 60_000;
+const LOGIN_FAIL_LIMIT = 8;
+const LOGIN_LOCK_MS = 10 * 60_000;
 const CHEST_EVENT_XP = { 'chest:w1': 50, 'chest:w2': 75, 'chest:w3': 100, 'chest:w4': 150 };
 const scryptAsync = promisify(crypto.scrypt);
 const faviconTypes = {
@@ -72,6 +74,17 @@ function readSecret(rootDir, explicit, dataDir = null) {
 
 async function hashPassword(password, salt) {
   return (await scryptAsync(String(password), salt, 64)).toString('hex');
+}
+function passwordRegistrationError(raw) {
+  const password = String(raw ?? '');
+  if (password.length < 8 || password.length > 128) return 'A senha precisa ter entre 8 e 128 caracteres.';
+  if (/[\u0000-\u001f\u007f]/.test(password)) return 'A senha não pode conter caracteres de controle.';
+  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return 'A senha precisa ter pelo menos uma letra e um número.';
+  return null;
+}
+function adminPasswordOk(raw) {
+  const password = String(raw ?? '');
+  return password.length >= 8 && password.length <= 128 && !/[\u0000-\u001f\u007f]/.test(password);
 }
 function validateXpEvent(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -148,7 +161,7 @@ export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath 
   const adminDigits = onlyDigits(adminLoginClean);
   const adminIsCpf = adminLoginClean.length > 0 && isValidCpf(adminDigits);
   const adminHash = adminLoginClean ? (adminIsCpf ? cpfHash(adminDigits) : adminHmac(adminLoginClean.toLowerCase())) : null;
-  if (adminLoginClean && String(envAdminPass).length >= 6) {
+  if (adminLoginClean && adminPasswordOk(envAdminPass)) {
     const aName = validName(adminName ?? process.env.KRATEUS_ADMIN_NAME ?? 'Administrador') || 'Administrador';
     const aSurname = validName(adminSurname ?? process.env.KRATEUS_ADMIN_SURNAME ?? 'Krateus') || 'Krateus';
     const now = new Date().toISOString(); const salt = crypto.randomBytes(16).toString('hex');
@@ -217,9 +230,26 @@ export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath 
     send(res, 429, { error: 'Muitas tentativas. Aguarde um minuto e tente novamente.' }, { 'Retry-After': '60' });
     return true;
   }
+  const loginFails = new Map();
+  function loginLocked(key) {
+    const record = loginFails.get(key); if (!record) return false;
+    if (record.lockedUntil > Date.now()) return true;
+    if (record.resetAt <= Date.now()) loginFails.delete(key);
+    return false;
+  }
+  function registerLoginFailure(key) {
+    const now = Date.now(); let record = loginFails.get(key);
+    if (!record || record.resetAt <= now) record = { count: 0, lockedUntil: 0, resetAt: now + LOGIN_LOCK_MS };
+    record.count++;
+    if (record.count >= LOGIN_FAIL_LIMIT) record.lockedUntil = now + LOGIN_LOCK_MS;
+    loginFails.set(key, record);
+    if (loginFails.size > 2000) { for (const [k, v] of loginFails) if (v.resetAt <= now && !(v.lockedUntil > now)) loginFails.delete(k); }
+  }
+  function clearLoginFailures(key) { loginFails.delete(key); }
+  function sendLoginLocked(res) { send(res, 429, { error: 'Muitas tentativas de senha. Aguarde alguns minutos e tente novamente.' }, { 'Retry-After': String(Math.ceil(LOGIN_LOCK_MS / 1000)) }); }
   function send(res, status, data, extra = {}) {
     const body = JSON.stringify(data);
-    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...extra });
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', ...extra });
     res.end(body);
   }
   function readJson(req) {
@@ -234,7 +264,8 @@ export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath 
     const cpf = onlyDigits(body.cpf); if (!isValidCpf(cpf)) return { error: 'CPF inválido.' };
     const name = validName(body.name); if (!name) return { error: 'Informe um nome válido (2 a 40 letras).' };
     const surname = validName(body.surname); if (!surname) return { error: 'Informe um sobrenome válido (2 a 40 letras).' };
-    const password = String(body.password ?? ''); if (password.length < 6 || password.length > 128) return { error: 'A senha precisa ter entre 6 e 128 caracteres.' };
+    const password = String(body.password ?? '');
+    const passwordError = passwordRegistrationError(password); if (passwordError) return { error: passwordError };
     return { cpf, name, surname, password };
   }
 
@@ -261,10 +292,13 @@ export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath 
         if (authLimited(res, req, 'login')) return;
         const body = await readJson(req); const cpf = onlyDigits(body.cpf); const password = String(body.password ?? '');
         if (!isValidCpf(cpf) || !password) return send(res, 401, { error: 'CPF ou senha inválidos.' });
+        const failKey = 'cpf:' + cpfHash(cpf);
+        if (loginLocked(failKey)) return sendLoginLocked(res);
         const user = q.byCpf.get(cpfHash(cpf));
         const expected = user ? Buffer.from(user.password_hash, 'hex') : Buffer.alloc(64);
         const actual = Buffer.from(await hashPassword(password, user ? user.password_salt : '00000000000000000000000000000000'), 'hex');
-        if (!user || expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return send(res, 401, { error: 'CPF ou senha inválidos.' });
+        if (!user || expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) { registerLoginFailure(failKey); return send(res, 401, { error: 'CPF ou senha inválidos.' }); }
+        clearLoginFailures(failKey);
         const token = issueToken(user);
         return send(res, 200, { token, profile: publicProfile(user, todayFrom(dateProvider)) });
       }
@@ -275,10 +309,13 @@ export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath 
         let candidateHash = null;
         if (adminIsCpf) { const d = onlyDigits(loginRaw); if (isValidCpf(d)) candidateHash = cpfHash(d); }
         else if (loginRaw) candidateHash = adminHmac(loginRaw.toLowerCase());
+        const failKey = 'admin:' + (candidateHash || sha256(loginRaw.toLowerCase()));
+        if (loginLocked(failKey)) return sendLoginLocked(res);
         const user = candidateHash === adminHash ? q.byCpf.get(adminHash) : null;
         const expected = user ? Buffer.from(user.password_hash, 'hex') : Buffer.alloc(64);
         const actual = Buffer.from(await hashPassword(password, user ? user.password_salt : '00000000000000000000000000000000'), 'hex');
-        if (!user || (user.role || 'student') !== 'admin' || expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return send(res, 401, { error: 'Login ou senha administrativa inválidos.' });
+        if (!user || (user.role || 'student') !== 'admin' || expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) { registerLoginFailure(failKey); return send(res, 401, { error: 'Login ou senha administrativa inválidos.' }); }
+        clearLoginFailures(failKey);
         const token = issueToken(user);
         return send(res, 200, { token, profile: publicProfile(user, todayFrom(dateProvider)) });
       }
@@ -384,7 +421,7 @@ export async function startRankServer({ port = 8770, host = '127.0.0.1', dbPath 
       if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/dist/KRATEUS-FIT-v21.html')) {
         const file = [path.join(root, 'dist/KRATEUS-FIT-v21.html'), path.join(root, 'index.html')].find(f => fs.existsSync(f));
         if (!file) return send(res, 404, { error: 'Build ausente. Rode node scripts/build-v21.mjs.' });
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' });
         return fs.createReadStream(file).pipe(res);
       }
       if (req.method === 'GET' && (url.pathname === '/social-card.jpg' || url.pathname === '/og-image.jpg')) {

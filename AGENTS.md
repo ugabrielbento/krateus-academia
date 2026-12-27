@@ -60,7 +60,7 @@ Leia este arquivo, `README.md`, `docs/DECISOES-E-LACUNAS.md` e `docs/MIDIA.md` a
 - Código e documentação sob licença MIT (`LICENSE`); dados do catálogo derivados de `free-exercise-db` sob Unlicense; mídias de terceiros continuam fora do Git e não são cobertas pela licença.
 - GitHub não permite impedir clone/download de um repositório público: quem pode ver o código pode baixá-lo. Se o código precisar ficar oculto, use repositório privado e publique o site em um repositório público separado só com os arquivos do site.
 - O app completo com mídias de terceiros roda somente localmente; não publicar HTML com mídias no GitHub Pages. A antiga branch `gh-pages` foi removida e o GitHub Pages foi desativado; a `main` contém só código, testes, docs e metadados.
-- Servidor local: XP só aumenta por eventos idempotentes (`/api/sync` → `events`), tokens expiram em 30 dias e `/api/logout` revoga, há rate limit nas rotas de login/registro/sync, `scrypt` é assíncrono e admin configurado por ambiente rebaixa admins antigos. Não voltar a aceitar `xp` solto do cliente.
+- Servidor local: XP só aumenta por eventos idempotentes (`/api/sync` → `events`), tokens expiram em 30 dias e `/api/logout` revoga, há rate limit nas rotas de login/registro/sync, bloqueio de conta após 8 senhas erradas, senha de cadastro com 8–128 caracteres (letra+número, sem controle), `scrypt` é assíncrono e admin configurado por ambiente rebaixa admins antigos. Não voltar a aceitar `xp` solto do cliente nem interpolar senha/login em SQL/HTML/comando.
 
 ## 7. MCPs, Blender, OpenPencil e IA
 
