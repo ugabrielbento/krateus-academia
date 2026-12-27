@@ -14,6 +14,12 @@
 - Inicializador local (`C:\Users\User\AppData\Local\KrateusFit\iniciar.ps1`, fora do Git) agora lê a senha staff de um segredo DPAPI do Windows (`admin.secret`), sem senha em texto puro no script; senha staff rotacionada; atalhos da Área de Trabalho e da inicialização do Windows mantidos.
 - `.gitignore` limpo para ignorar `.serena/`, `assets/reference/`, `reports/_*` e `sources/received-*/`; documentação (README, AGENTS, RANKING, TESTES) atualizada.
 
+### Corrigido na revisão de uso (QA)
+
+- Conta staff local com senha antiga que ainda batia no hash local entrava no Painel administrativo mesmo com o servidor recusando a senha (sem token/sessão). Agora o login admin exige confirmação do servidor: senha antiga mostra “A senha da conta staff foi alterada no servidor. Use a senha atual.” e senha nova atualiza o hash local pelo fallback; servidor offline mostra aviso de servidor indisponível. Coberto em `tests/admin-teacher.mjs`.
+- Falha de rede ao **apagar histórico online** zerava o local, mas a próxima sincronização trazia o XP antigo do servidor de volta. Agora existe `pendingServerReset`: o reset fica pendente, não hidrata XP antigo e é enviado/limpo na próxima sincronização bem-sucedida; coberto em `tests/profile-ranking.mjs` com falha de rede simulada.
+- Eventos de XP pendentes são enviados em lotes de até 200 por sincronização (evita 400 em sessões longas offline).
+
 ## [Login com senha staff atualizada e aviso no GitHub Pages estático] — 2026-12-26
 
 ### Corrigido

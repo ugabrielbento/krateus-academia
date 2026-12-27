@@ -67,6 +67,21 @@ try {
   assert.equal(st.auth.account.role, 'admin', 'senha atual do servidor mantém o papel admin');
   assert.equal(st.auth.account.passwordHash, 'sha256:' + crypto.createHash('sha256').update(st.auth.account.salt + ':adminpass').digest('hex'), 'hash local atualizado para a senha nova');
   await ap.locator('#logoutBtn').click(); await ap.waitForTimeout(120);
+  // 1c) senha antiga que ainda bate no hash local mas o servidor recusa: não entra no painel sem sessão
+  const oldLocalHash = 'sha256:' + crypto.createHash('sha256').update(st.auth.account.salt + ':senha-antiga').digest('hex');
+  await ap.evaluate(hash => { const raw = JSON.parse(localStorage.getItem('kfsetsV8')); raw.auth.account.passwordHash = hash; raw.auth.signedIn = false; raw.online = { token: null }; localStorage.setItem('kfsetsV8', JSON.stringify(raw)); }, oldLocalHash);
+  await ap.reload({ waitUntil: 'load' }); await ap.waitForTimeout(300);
+  await ap.locator('#loginId').fill('admin'); await ap.locator('#loginPass').fill('senha-antiga');
+  await ap.locator('#loginForm button[type=submit]').click(); await ap.waitForTimeout(1000);
+  st = await ap.evaluate(() => window.KrateusApp.getState());
+  assert.equal(st.auth.signedIn, false, 'senha antiga não entra como admin sem sessão do servidor');
+  assert.match(await ap.locator('#loginError').innerText(), /senha da conta staff foi alterada/);
+  assert.equal(await ap.locator('#adminView').isHidden(), true);
+  assert.equal(await ap.locator('#loginForm').isVisible(), true);
+  await ap.locator('#loginId').fill('admin'); await ap.locator('#loginPass').fill('adminpass');
+  await ap.locator('#loginForm button[type=submit]').click(); await ap.locator('#adminView').waitFor({ state: 'visible' });
+  await ap.locator('#adminUserList').waitFor({ state: 'visible' });
+  await ap.locator('#logoutBtn').click(); await ap.waitForTimeout(120);
 
   // 2) Candidato cria conta por CPF: começa aluno e não vê painel admin/professor
   const cand = await fresh(); candCtx = cand.ctx; const cp = cand.page;
@@ -137,7 +152,10 @@ try {
   assert.equal(st.auth.account.role, 'teacher', 'login CPF em navegador novo recupera o papel de professor do servidor');
   assert.equal(st.auth.account.loginType, 'cpf'); assert.match(st.auth.account.loginHash, /^sha256:/);
   assert.match(await ftp.locator('#teacherName').innerText(), /Carlos Mendes/);
-  assert.deepEqual(allErrors, [], 'console/página sem erros: ' + allErrors.join(' | '));
+  const expected401 = allErrors.filter(e => /status of 401/.test(e));
+  const unexpectedErrors = allErrors.filter(e => !/status of 401/.test(e));
+  assert.ok(expected401.length <= 1, 'apenas o 401 proposital do login com senha antiga: ' + allErrors.join(' | '));
+  assert.deepEqual(unexpectedErrors, [], 'console/página sem erros: ' + unexpectedErrors.join(' | '));
   ok = true;
   console.log('Admin/professor E2E: 1/1 OK (login primeiro, sem autodeclaração, staff admin promove aluno a professor e papel chega no login)');
 } finally {

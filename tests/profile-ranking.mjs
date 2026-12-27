@@ -113,10 +113,29 @@ try {
   assert.equal(st2.online.score, 26000); assert.equal(st2.equippedTitle, 't042', 'título equipado vem do servidor');
   assert.match(st2.auth.account.loginHash, /^sha256:/, 'CPF continua só como hash local'); assert.ok(!('login' in st2.auth.account) || st2.auth.account.login == null);
   await context2.close();
+  // falha de rede ao apagar histórico: reset fica pendente e não ressuscita XP quando a rede volta
+  await page.locator('#logoutBtn').click(); await page.waitForTimeout(150);
+  await page.locator('#loginId').fill('529.982.247-25'); await page.locator('#loginPass').fill('segredo1');
+  await page.locator('#loginForm button[type=submit]').click(); await page.locator('#homeView').waitFor({ state: 'visible' }); await page.waitForTimeout(400);
+  await page.route('**/api/sync', route => route.abort());
+  await page.locator('#xpChip').click(); await page.waitForTimeout(120);
+  await page.locator('#clearHistoryBtn').evaluate(el => el.click());
+  await page.locator('#clearHistoryConfirmBtn').evaluate(el => el.click());
+  await page.waitForTimeout(600);
+  st = await stateOf();
+  assert.equal(st.xp, 0, 'reset local zera XP mesmo com falha de rede'); assert.equal(st.pendingServerReset, true, 'reset pendente fica marcado para sincronizar depois');
+  await page.unroute('**/api/sync');
+  await page.locator('#openProfile').click(); await page.waitForTimeout(900);
+  st = await stateOf();
+  assert.equal(st.xp, 0, 'XP não ressuscita quando a rede volta depois de reset pendente'); assert.equal(st.online.score, 0, 'reset pendente zera o ranking ao sincronizar');
+  const rankZero = await fetch(`${srv.url}api/ranking`).then(r => r.json());
+  assert.equal(rankZero.ranking.find(x => x.name === 'Maria')?.score, 0, 'servidor também fica zerado após o reset pendente');
+  await page.locator('#profileClose').click();
   // API pública do ranking não expõe CPF
   const rankingRes = await fetch(`${srv.url}api/ranking`); const rankJson = await rankingRes.text();
   assert.ok(!/52998224725|529\.982\.247-25/.test(rankJson));
-  assert.deepEqual(errors, [], 'console/página sem erros: ' + errors.join(' | '));
+  const unexpectedErrors = errors.filter(e => !/net::ERR_FAILED/.test(e));
+  assert.deepEqual(unexpectedErrors, [], 'console/página sem erros: ' + unexpectedErrors.join(' | '));
   ok = true;
   console.log(`Profile/ranking E2E: 1/1 OK (${expectedUnlocked} de 100 títulos com 26.000 XP; rank 26.000 pts; título equipado no ranking)`);
 } finally {

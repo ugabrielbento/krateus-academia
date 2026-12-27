@@ -91,7 +91,7 @@
     return {
       schema: SCHEMA, anatomyModel: 'male', trainingTemplate: 'male', level: 'intermediate', equipment: 'academy',
       limitations: [], lowerEmphasis: false, nextCycleSettings: null, programStart: null, cycles: [], sessions: [],
-      activeSessionId: null, xp: 0, pendingXpEvents: [], lastLoads: {}, lastReps: {}, clearedHistory: {}, chests: {}, imc: [], sound: true, legacyLog: [], legacyMarks: {},
+      activeSessionId: null, xp: 0, pendingXpEvents: [], pendingServerReset: false, lastLoads: {}, lastReps: {}, clearedHistory: {}, chests: {}, imc: [], sound: true, legacyLog: [], legacyMarks: {},
       restChoices: {}, auth: freshAuth(), profile: null, equippedTitle: null, online: freshOnline(), ranking: [],
       teachers: [], teacherData: freshTeacherData(),
     };
@@ -118,6 +118,7 @@
       st.pendingXpEvents = Array.isArray(raw.pendingXpEvents)
         ? raw.pendingXpEvents.filter(e => e && typeof e.id === 'string' && Number.isInteger(Number(e.xp)) && Number(e.xp) > 0).map(e => ({ id: e.id, xp: Number(e.xp) }))
         : [];
+      st.pendingServerReset = Boolean(raw.pendingServerReset);
       st.equippedTitle = typeof st.equippedTitle === 'string' ? st.equippedTitle : null;
       const rawOnline = raw.online && typeof raw.online === 'object' ? raw.online : {};
       st.online = { ...freshOnline(), ...rawOnline, rank: Number.isFinite(rawOnline.rank) ? rawOnline.rank : null, score: Number.isFinite(rawOnline.score) ? rawOnline.score : null, titleCount: Number.isFinite(rawOnline.titleCount) ? rawOnline.titleCount : 0 };
@@ -228,7 +229,7 @@
       }
       if (previousRole !== profile.role) { try { syncVisible(); } catch { /* render inicial */ } }
     }
-    if (Number.isFinite(profile.xp) && profile.xp > (Number(state.xp) || 0)) state.xp = profile.xp;
+    if (!state.pendingServerReset && Number.isFinite(profile.xp) && profile.xp > (Number(state.xp) || 0)) state.xp = profile.xp;
     const normalized = TitlesNS.normalizeEquipped(profile.equippedTitle, state.xp);
     if (normalized) state.equippedTitle = normalized;
     else if (profile.equippedTitle === null) state.equippedTitle = TitlesNS.normalizeEquipped(state.equippedTitle, state.xp);
@@ -259,33 +260,35 @@
   async function serverLoginAccount(cpf, password) {
     const res = await apiRequest('/api/login', { method: 'POST', body: { cpf, password } });
     if (res.ok && res.token) { setOnlineToken(res.token); applyOnlineProfile(res.profile); return { ok: true }; }
-    return { ok: false, error: res.error || '' };
+    return { ok: false, error: res.error || '', offline: Boolean(res.offline) };
   }
   async function serverAdminLogin(login, password) {
     if (!login) return { ok: false };
     const res = await apiRequest('/api/admin/login', { method: 'POST', body: { login, password } });
     if (res.ok && res.token) { setOnlineToken(res.token); applyOnlineProfile(res.profile); return { ok: true }; }
-    return { ok: false, error: res.error || '' };
+    return { ok: false, error: res.error || '', offline: Boolean(res.offline) };
   }
   async function syncOnlineProfile({ reset = false } = {}) {
     if (!API_AVAILABLE) return { ok: false, offline: true, error: 'Ranking online disponível somente pelo servidor.' };
     const token = state.online?.token;
     if (!token) return { ok: false, error: 'Perfil do ranking ainda não ativado.' };
     const who = profileIdentity();
-    const pending = reset ? [] : (Array.isArray(state.pendingXpEvents) ? state.pendingXpEvents.slice() : []);
+    const shouldReset = Boolean(reset) || Boolean(state.pendingServerReset);
+    const pending = shouldReset ? [] : (Array.isArray(state.pendingXpEvents) ? state.pendingXpEvents.slice(0, 200) : []);
     const res = await apiRequest('/api/sync', {
       method: 'POST', token,
       body: {
         name: who.name, surname: who.surname,
-        streak: reset ? 0 : computeStreak(), equippedTitle: reset ? null : TitlesNS.normalizeEquipped(state.equippedTitle, state.xp),
-        reset: Boolean(reset), events: pending, today: todayStr(),
+        streak: shouldReset ? 0 : computeStreak(), equippedTitle: shouldReset ? null : TitlesNS.normalizeEquipped(state.equippedTitle, state.xp),
+        reset: shouldReset, events: pending, today: todayStr(),
       },
     });
     if (res.ok) {
-      if (!reset && pending.length) {
+      if (shouldReset) { state.pendingServerReset = false; state.pendingXpEvents = []; }
+      else if (pending.length) {
         const sent = new Set(pending.map(e => e.id));
         state.pendingXpEvents = (Array.isArray(state.pendingXpEvents) ? state.pendingXpEvents : []).filter(e => !sent.has(e.id));
-      } else if (reset) state.pendingXpEvents = [];
+      }
       applyOnlineProfile(res.profile); save(); if ($('#profileDialog')?.open) renderProfile(); return { ok: true };
     }
     state.online = { ...freshOnline(), ...(state.online || {}) };
@@ -469,9 +472,22 @@
         if (lh) { acc.loginHash = lh; acc.login = null; }
       }
       state.auth.signedIn = true; save();
-      if (id.type === 'cpf' && API_AVAILABLE) { await serverLoginAccount(id.login, pass); save(); }
-      else if (API_AVAILABLE) {
+      if (id.type === 'cpf' && API_AVAILABLE) {
+        const serverRes = await serverLoginAccount(id.login, pass);
+        if (acc.role === 'admin' && !serverRes.ok) {
+          state.auth.signedIn = false; state.online = freshOnline(); save();
+          err.textContent = serverRes.offline ? 'Servidor local indisponível. Ligue o servidor e tente novamente.' : 'A senha da conta staff foi alterada no servidor. Use a senha atual.';
+          return;
+        }
+        if (serverRes.ok && state.pendingServerReset) await syncOnlineProfile({ reset: true });
+        save();
+      } else if (API_AVAILABLE) {
         const adminRes = await serverAdminLogin(id.login, pass);
+        if (acc.role === 'admin' && !adminRes.ok) {
+          state.auth.signedIn = false; state.online = freshOnline(); save();
+          err.textContent = adminRes.offline ? 'Servidor local indisponível. Ligue o servidor e tente novamente.' : 'A senha da conta staff foi alterada no servidor. Use a senha atual.';
+          return;
+        }
         if (!adminRes.ok && state.online?.token) { await syncOnlineProfile(); save(); }
       }
       e.target.reset(); goToHomeAfterAuth();
@@ -1420,15 +1436,15 @@
   }
   function clearTrainingHistory() {
     state.sessions = []; state.cycles = []; state.programStart = null; state.nextCycleSettings = null; state.activeSessionId = null;
-    state.xp = 0; state.pendingXpEvents = []; state.lastLoads = {}; state.lastReps = {}; state.clearedHistory = {}; state.chests = {}; state.equippedTitle = null; state.legacyLog = []; state.legacyMarks = {}; state.restChoices = {};
+    state.xp = 0; state.pendingXpEvents = []; state.pendingServerReset = Boolean(API_AVAILABLE && state.online?.token); state.lastLoads = {}; state.lastReps = {}; state.clearedHistory = {}; state.chests = {}; state.equippedTitle = null; state.legacyLog = []; state.legacyMarks = {}; state.restChoices = {};
     if (state.online) state.online = { ...freshOnline(), token: state.online.token || null };
     save();
     ui.view = 'home'; ui.completedSessionId = null; ui.editingSet = null; ui.currentExIndex = 0; ui.selectedDate = todayStr(); ui.month = monthKeyOf(todayStr());
     $('#progressDialog').close();
     render();
     showToast('Histórico de treinos apagado.');
-    // XP zerado também zera ranking/título no servidor e bloqueia os títulos de novo.
-    if (API_AVAILABLE && state.online?.token) { (async () => { const r = await syncOnlineProfile({ reset: true }); if (r.ok) await refreshRanking(); })(); }
+    // XP zerado também zera ranking/título no servidor e bloqueia os títulos de novo; se falhar, a flag pendingServerReset mantém o reset para a próxima sincronização.
+    if (API_AVAILABLE && state.online?.token) { (async () => { const r = await syncOnlineProfile({ reset: true }); if (r.ok) await refreshRanking(); else if (API_AVAILABLE) showToast('Histórico apagado aqui. O ranking online será zerado quando o servidor voltar.', 3600); })(); }
   }
 
   // ---------------- Plano (nível, equipamento, limitações, ênfase) ----------------
