@@ -62,24 +62,30 @@
         <button type="submit" class="primary">Entrar</button>
       </form>
       <form id="signupForm" class="auth-form" novalidate hidden>
-        <label for="signupName">Nome</label>
-        <input id="signupName" type="text" autocomplete="given-name" maxlength="40" placeholder="Como você quer aparecer no perfil">
-        <label for="signupSurname">Sobrenome</label>
-        <input id="signupSurname" type="text" autocomplete="family-name" maxlength="40" placeholder="Seu sobrenome">
-        <label for="signupId">CPF, usuário ou e-mail</label>
-        <input id="signupId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Ex.: 123.456.789-00, usuario ou nome@email.com">
-        <label for="signupPass">Senha (mínimo 8 caracteres, com letras e números)</label>
-        <div class="password-field">
-          <input id="signupPass" type="password" autocomplete="new-password" maxlength="128" placeholder="Crie uma senha">
-          <button type="button" class="toggle-pass" data-toggle-pass="signupPass" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
-        </div>
-        <label for="signupPass2">Confirmar senha</label>
-        <div class="password-field">
-          <input id="signupPass2" type="password" autocomplete="new-password" maxlength="128" placeholder="Repita a senha">
-          <button type="button" class="toggle-pass" data-toggle-pass="signupPass2" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
-        </div>
-        <p id="signupError" class="form-error" role="alert"></p>
-        <button type="submit" class="primary">Criar conta e continuar</button>
+        <fieldset class="auth-group">
+          <legend>Quem é você</legend>
+          <div class="input-grid two">
+            <div><label for="signupName">Nome</label><input id="signupName" type="text" autocomplete="given-name" maxlength="40" placeholder="Seu nome"></div>
+            <div><label for="signupSurname">Sobrenome</label><input id="signupSurname" type="text" autocomplete="family-name" maxlength="40" placeholder="Seu sobrenome"></div>
+          </div>
+        </fieldset>
+        <fieldset class="auth-group">
+          <legend>Acesso</legend>
+          <label for="signupId">CPF, usuário ou e-mail</label>
+          <input id="signupId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Ex.: 123.456.789-00, usuario ou nome@email.com">
+          <label for="signupPass">Senha (mínimo 8 caracteres, com letras e números)</label>
+          <div class="password-field">
+            <input id="signupPass" type="password" autocomplete="new-password" maxlength="128" placeholder="Crie uma senha">
+            <button type="button" class="toggle-pass" data-toggle-pass="signupPass" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
+          </div>
+          <label for="signupPass2">Confirmar senha</label>
+          <div class="password-field">
+            <input id="signupPass2" type="password" autocomplete="new-password" maxlength="128" placeholder="Repita a senha">
+            <button type="button" class="toggle-pass" data-toggle-pass="signupPass2" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button>
+          </div>
+          <p id="signupError" class="form-error" role="alert"></p>
+          <button type="submit" class="primary">Criar conta e continuar</button>
+        </fieldset>
       </form>
       <div class="auth-switch" aria-live="polite">
         <button type="button" id="showSignupBtn" class="link-btn" hidden>Ainda não tem conta? <b>Criar conta</b></button>
@@ -187,7 +193,7 @@
     <div class="exec-top">
       <button id="execBack" class="ghost" type="button">‹ Calendário</button>
       <div class="exec-heading"><em id="execDate"></em><h1 id="execTitle"></h1><small id="execGroups"></small></div>
-      <label class="sound-mini"><input type="checkbox" id="execSound" checked> Som</label>
+      <label class="sound-mini"><svg class="dock-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg><input type="checkbox" id="execSound" checked> Som</label>
     </div>
     <div id="execContent">
       <div class="stage-card">
@@ -255,13 +261,13 @@
 </div>
 
 <nav id="dock" aria-label="Navegação principal">
-  <button id="navHome" type="button" class="active" aria-current="page">Início</button>
-  <button id="openlib" type="button">Biblioteca</button>
-  <button id="openAnatomy" type="button" aria-label="Anatomia 3D">Anatomia</button>
-  <button id="openIMC" type="button">IMC</button>
-  <button id="openProfile" type="button">Perfil</button>
-  <button id="navTeacher" type="button" hidden>Professor</button>
-  <button id="navAdmin" type="button" hidden>Admin</button>
+  <button id="navHome" type="button" class="active" aria-current="page"><svg class="dock-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9h13v-9"/><path d="M10 19v-5h4v5"/></svg><span>Início</span></button>
+  <button id="openlib" type="button"><svg class="dock-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5V5.5Z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/></svg><span>Biblioteca</span></button>
+  <button id="openAnatomy" type="button" aria-label="Anatomia 3D"><svg class="dock-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><path d="M12 8v6M8 10l4-2 4 2M9 20l3-6 3 6"/></svg><span>Anatomia</span></button>
+  <button id="openIMC" type="button"><svg class="dock-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 9a5 5 0 0 1 8 0"/><path d="M12 11l2.5-2.5"/></svg><span>IMC</span></button>
+  <button id="openProfile" type="button"><svg class="dock-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/></svg><span>Perfil</span></button>
+  <button id="navTeacher" type="button" hidden><svg class="dock-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-4 9 4-9 4-9-4Z"/><path d="M7 11v4c1.5 2 8 2 10 0v-4"/></svg><span>Professor</span></button>
+  <button id="navAdmin" type="button" hidden><svg class="dock-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3Z"/><path d="M9 12l2 2 4-4"/></svg><span>Admin</span></button>
 </nav>
 
 <!-- Plano de hipertrofia -->

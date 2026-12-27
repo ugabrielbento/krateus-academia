@@ -1,5 +1,25 @@
 # CHANGELOG
 
+## [Ajustes das Leis de UX (laws-of-ux) aplicados] — 2026-12-27
+
+### Alterado
+
+- **Fitts's Law:** `@media (pointer: coarse)` garante alvo mínimo de 44px em `.toggle-pass`, `#execBack`, `.sound-mini`, `button.compact`, `.load-chip`, `.rep-btn`, resumos de `<details>`, filtros de título, botões de fechar diálogo e `.link-btn`; abas do dock passam a 48px no toque.
+- **Doherty Threshold:** botões de login, cadastro, ativação de ranking e atualização de ranking mostram texto de progresso (“Entrando…”, “Criando conta…”, “Ativando…”, “Atualizando…”) com `aria-busy` enquanto a operação roda; o toast respeita `env(safe-area-inset-bottom)`.
+- **Hick's Law / Choice Overload:** biblioteca mostra só busca + **Músculo** + **Equipamento** e esconde Nível/Categoria/Alertas/Visual em **Mais filtros** (`<details id="advancedFilters">`); chips de carga mostram última carga + presets até 20 kg e escondem 30–100 kg em **Mais cargas**.
+- **Proximidade / Chunking:** cadastro dividido em `<fieldset>` “Quem é você” (nome e sobrenome em grade de 2 colunas, 1 coluna abaixo de 380px) e “Acesso” (identificador + senha + confirmar); placeholder do nome ajustado para “Seu nome”.
+- **Von Restorff:** calendário não aplica contorno ciano extra quando o dia selecionado já é hoje (`.is-selected:not(.is-today)`), evitando borda dupla.
+- **Cognitive Load:** removida a repetição de RIR/descanso na execução; `#exPrescription` mostra séries/faixa/RIR e `#execRir` mostra só “Descanso Xs”.
+- **Repetições (revisão seguinte):** o bloco antigo de 14 atalhos foi substituído por **Mais usados** dinâmico (4 valores, padrão 8/10/12/15), **Personalizado** com − / + (1–999) e **Grade 1–30** laranja com texto branco.
+
+### Ícones, centralização, mobile sem barra de rolagem e repetições guiadas pelo uso (27/12)
+
+- **Ícones e centralização:** dock inferior ganhou ícones SVG (`dock-ico`) + rótulo empilhado e centralizado nas 7 abas; Som ganhou ícone de alto-falante; hero/logo/CTA centralizados no mobile; títulos, texto de apoio, troca de formulário e nota de conta centralizados nos cartões de login/cadastro/onboarding; ações do dia e chips de carga centralizados.
+- **Celular sem barra de rolagem:** em `@media(max-width:730px)`, `html/body` usam `overflow-x:hidden` e todos os elementos escondem a barra (`scrollbar-width:none`, `-ms-overflow-style:none`, `::-webkit-scrollbar{display:none;width:0;height:0}`), mantendo a rolagem por toque.
+- **Repetições guiadas pelo uso:** **Mais usados** mostra 4 atalhos (padrão 8/10/12/15) reordenados pelo histórico real de séries + última repetição (ex.: após usar 10 e 12 vira 12/10/8/15); **Personalizado** tem botões − / + e valor central; **Grade 1–30** abre/fecha a grade completa (10 colunas desktop, 6 mobile); botões ativos ficam laranja com texto branco.
+- **Correção visual:** o `<output>` personalizado herdava `200×200px` e `border-radius:50%` do CSS antigo do cronômetro; sobrescrito para caixa compacta de 44px.
+- **Testes e capturas:** `tests/e2e-v21.mjs` valida ícones no dock, 4 atalhos mais usados, grade recolhida/aberta com 30 opções, botões −/+, reordenação por uso (12/10/8/15) e “Mais cargas” — **24/24 PASS**; capturas em `reports/_ui-review/30`–`34`; console sem erros.
+
 ## [Melhorias de UI/UX da revisão como usuário] — 2026-12-27
 
 ### Alterado

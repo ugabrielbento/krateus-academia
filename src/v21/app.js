@@ -201,6 +201,8 @@
     if (!state.pendingXpEvents.some(e => e.id === eventId)) state.pendingXpEvents.push({ id: String(eventId), xp });
     state.xp = (Number(state.xp) || 0) + xp;
   }
+  function clearBusy(btn) { if (!btn) return; btn.disabled = false; if (btn.dataset.idleLabel) { btn.textContent = btn.dataset.idleLabel; delete btn.dataset.idleLabel; } btn.removeAttribute('aria-busy'); }
+  function setBusy(btn, text) { if (!btn) return; btn.dataset.idleLabel = btn.textContent; btn.textContent = text; btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
   function showToast(msg, ms = 2200) {
     const el = $('#cheer'); if (!el) return; el.textContent = msg; el.hidden = false; el.className = 'pop';
     clearTimeout(showToast._t); showToast._t = setTimeout(() => { el.hidden = true; }, ms);
@@ -384,7 +386,7 @@
     const problem = passwordProblem(pass);
     if (problem) { err.textContent = problem; return; }
     if (pass !== pass2) { err.textContent = 'As senhas não coincidem. Repita a mesma senha.'; return; }
-    const btn = $('#signupForm button[type=submit]'); if (btn) btn.disabled = true;
+    const btn = $('#signupForm button[type=submit]'); setBusy(btn, 'Criando conta…');
     try {
       const salt = randomSalt(); const passwordHash = await hashPassword(pass, salt);
       const isCpf = id.type === 'cpf';
@@ -412,7 +414,7 @@
       e.target.reset();
       if (state.auth.onboarded) goToHomeAfterAuth(); else render();
     } catch { err.textContent = 'Não foi possível criar a conta. Tente novamente.'; }
-    finally { if (btn) btn.disabled = false; }
+    finally { clearBusy(btn); }
   }
   async function handleLogin(e) {
     e.preventDefault();
@@ -420,7 +422,7 @@
     const id = normalizeLogin($('#loginId').value); if (id.error) { err.textContent = 'CPF, usuário, e-mail ou senha inválidos.'; return; }
     const pass = $('#loginPass').value; if (!pass) { err.textContent = 'Informe sua senha.'; return; }
     const acc = state.auth.account;
-    const btn = $('#loginForm button[type=submit]'); if (btn) btn.disabled = true;
+    const btn = $('#loginForm button[type=submit]'); setBusy(btn, 'Entrando…');
     try {
       // Navegador sem conta local: valida no servidor (CPF ou conta staff/admin) e cria a conta local a partir do perfil.
       if (!acc) {
@@ -501,7 +503,7 @@
       }
       e.target.reset(); goToHomeAfterAuth();
     } catch { err.textContent = 'Não foi possível entrar. Tente novamente.'; }
-    finally { if (btn) btn.disabled = false; }
+    finally { clearBusy(btn); }
   }
   function logout() {
     stopRestTimer();
@@ -1445,9 +1447,9 @@
     const id = normalizeLogin($('#rankCpf')?.value);
     if (id.error || id.type !== 'cpf') { if (msg) msg.textContent = id.error && /CPF/.test(id.error) ? id.error : 'Informe um CPF válido com 11 dígitos.'; return; }
     if (!pass) { if (msg) msg.textContent = 'Informe sua senha.'; return; }
-    const btn = $('#activateRankBtn'); if (btn) btn.disabled = true;
+    const btn = $('#activateRankBtn'); setBusy(btn, 'Ativando…');
     const res = await activateRankingAccount(id.login, pass, name, surname);
-    if (btn) btn.disabled = false;
+    clearBusy(btn);
     if (!res.ok) { if (msg) msg.textContent = res.error || 'Não foi possível ativar o ranking.'; return; }
     if (state.auth?.account) { state.auth.account.name = name; state.auth.account.surname = surname; }
     save();
@@ -1685,6 +1687,7 @@
     syncAnatomyForCurrent();
   }
   const LOAD_PRESETS = [1, 5, 10, 15, 20, 30, 40, 50, 60, 80, 100];
+  const DEFAULT_REPS_QUICK = [8, 10, 12, 15];
   function tapFeedback(ms = 6) { try { navigator.vibrate?.(ms); } catch { /* sem vibração */ } }
   function clearExerciseHistory(exerciseId) {
     if (!exerciseId) return;
@@ -1708,24 +1711,45 @@
   }
   function renderLoadChips(lastLoad) {
     const entries = [];
-    if (lastLoad != null) entries.push({ value: lastLoad, label: `Última · ${fmtKg(lastLoad)} kg` });
-    for (const v of LOAD_PRESETS) if (lastLoad == null || Math.abs(v - lastLoad) > 1e-9) entries.push({ value: v, label: `${v} kg` });
-    $('#loadChips').innerHTML = entries.map(e => `<button type="button" class="load-chip" data-load-value="${e.value}" aria-pressed="false">${esc(e.label)}</button>`).join('');
+    if (lastLoad != null) entries.push({ value: lastLoad, label: `Última · ${fmtKg(lastLoad)} kg`, primary: true });
+    for (const v of LOAD_PRESETS) if (lastLoad == null || Math.abs(v - lastLoad) > 1e-9) entries.push({ value: v, label: `${v} kg`, primary: v <= 20 });
+    const chip = e => `<button type="button" class="load-chip" data-load-value="${e.value}" aria-pressed="false">${esc(e.label)}</button>`;
+    const primary = entries.filter(e => e.primary), more = entries.filter(e => !e.primary);
+    $('#loadChips').innerHTML = primary.map(chip).join('') + (more.length ? `<details class="load-more"><summary>Mais cargas</summary><div class="load-more-list">${more.map(chip).join('')}</div></details>` : '');
     syncLoadChips();
   }
-  function renderRepsGrid(selected) {
-    $('#repsGrid').innerHTML = Array.from({ length: 30 }, (_, i) => {
-      const n = i + 1, on = Number(selected) === n;
+  function repUsageOrder() {
+    const counts = new Map(DEFAULT_REPS_QUICK.map(n => [n, 0]));
+    for (const s of Array.isArray(state.sessions) ? state.sessions : []) for (const ex of s.exercises || []) for (const r of ex.setRecords || []) {
+      const n = Number(r.reps); if (Number.isInteger(n) && n >= 1 && n <= 999) counts.set(n, (counts.get(n) || 0) + 1);
+    }
+    for (const v of Object.values(state.lastReps || {})) { const n = Number(v); if (Number.isInteger(n) && n >= 1 && n <= 999) counts.set(n, (counts.get(n) || 0) + 0.25); }
+    const order = new Map(DEFAULT_REPS_QUICK.map((n, i) => [n, i]));
+    return [...counts.entries()].sort((a, b) => b[1] - a[1] || (order.has(a[0]) ? order.get(a[0]) : 99) - (order.has(b[0]) ? order.get(b[0]) : 99) || a[0] - b[0]).slice(0, 4).map(([n]) => n);
+  }
+  function renderRepFullGrid(chosen) {
+    const grid = $('#repFullGrid'); if (!grid) return;
+    const valid = Number.isInteger(Number(chosen)) && Number(chosen) >= 1 && Number(chosen) <= 30 ? Number(chosen) : null;
+    grid.innerHTML = Array.from({ length: 30 }, (_, i) => {
+      const n = i + 1, on = valid === n;
       return `<button type="button" class="rep-btn${on ? ' active' : ''}" data-reps="${n}" aria-pressed="${on ? 'true' : 'false'}">${n}</button>`;
     }).join('');
   }
+  function renderRepsGrid(selected) {
+    const chosen = Number(selected); const valid = Number.isInteger(chosen) && chosen >= 1 && chosen <= 999 ? chosen : null;
+    const most = repUsageOrder();
+    const quick = n => `<button type="button" class="rep-btn rep-quick${valid === n ? ' active' : ''}" data-reps="${n}" aria-pressed="${valid === n ? 'true' : 'false'}">${n}</button>`;
+    $('#repsGrid').innerHTML = `<div class="rep-block"><div class="rep-block-head"><b>Mais usados</b><small>de acordo com o seu uso</small></div><div class="rep-quick-row" role="group" aria-label="Repetições mais usadas">${most.map(quick).join('')}</div></div><div class="rep-block"><div class="rep-block-head"><b>Personalizado</b><small>ajuste com − ou +</small></div><div class="rep-stepper"><button type="button" class="rep-step" data-rep-step="-1" aria-label="Diminuir uma repetição">−</button><output id="repCustomValue" class="rep-custom-value" aria-live="polite">${valid != null ? valid : '—'}</output><button type="button" class="rep-step" data-rep-step="1" aria-label="Aumentar uma repetição">+</button><button type="button" class="rep-toggle" id="toggleRepGrid" aria-expanded="false" aria-controls="repFullGrid">Grade 1–30</button></div></div><div id="repFullGrid" class="rep-full-grid" hidden></div>`;
+  }
   function selectRepsValue(n) {
     $('#reps').value = n == null || n === '' ? '' : String(n);
+    const chosen = Number($('#reps').value); const valid = Number.isInteger(chosen) && chosen >= 1 ? chosen : null;
     $$('#repsGrid .rep-btn').forEach(btn => {
-      const on = Number(btn.dataset.reps) === Number(n);
+      const on = valid != null && Number(btn.dataset.reps) === valid;
       btn.classList.toggle('active', on);
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    const out = $('#repCustomValue'); if (out) out.textContent = valid != null ? String(valid) : '—';
   }
   function swapAlternatives(session, ex, idx) {
     return engine.alternativesFor(ex.exerciseId, {
@@ -1788,13 +1812,13 @@
     $('#setCounter').textContent = `${c.done} de ${c.total} séries`;
     $('#execProgress').max = c.total; $('#execProgress').value = c.done;
     $('#execCycle').textContent = `Ciclo ${session.cycleIndex + 1} · dia ${session.cycleDay} de 30`;
-    $('#execRir').textContent = `RIR alvo ${ex.rir} · descanso ${ex.restSeconds}s`;
+    $('#execRir').textContent = `Descanso ${ex.restSeconds}s`;
     $('#exStep').textContent = `EXERCÍCIO ${idx + 1} DE ${session.exercises.length}`;
     $('#exTag').textContent = `${ex.group} · ${ex.emphasis ? 'ênfase em glúteos' : ex.role}`;
     $('#nameEx').textContent = ex.name;
     $('#muscle').textContent = attrs?.primary?.length ? `Em foco · ${attrs.primary.join(', ')}` : 'Grupo muscular não informado';
     $('#assist').textContent = attrs?.secondary?.length ? `Também trabalham · ${attrs.secondary.join(', ')}` : 'Sem músculos secundários destacados no catálogo.';
-    $('#exPrescription').textContent = `${ex.sets} séries · ${ex.repsMin}–${ex.repsMax} repetições · RIR ${ex.rir} (reserve ${ex.rir} repetições) · descanso ${ex.restSeconds}s`;
+    $('#exPrescription').textContent = `${ex.sets} séries · ${ex.repsMin}–${ex.repsMax} repetições · RIR ${ex.rir}`;
     const swapBtn = $('#swapExerciseBtn'); if (swapBtn) swapBtn.hidden = ex.setRecords.some(r => r.done);
     // Demo + anatomia
     const demo = demoBoxHtml(ex, attrs); $('#demoBox').innerHTML = demo.html; $('#demoNote').textContent = demo.note;
@@ -1931,6 +1955,16 @@
     });
     $('#load').addEventListener('input', syncLoadChips);
     $('#repsGrid').addEventListener('click', e => {
+      const stepBtn = e.target.closest('[data-rep-step]'); if (stepBtn) {
+        const cur = Number($('#reps').value) || 0;
+        selectRepsValue(Math.max(1, Math.min(999, cur + Number(stepBtn.dataset.repStep)))); tapFeedback(); return;
+      }
+      const toggle = e.target.closest('#toggleRepGrid'); if (toggle) {
+        const grid = $('#repFullGrid'); if (!grid) return;
+        if (grid.hidden) { renderRepFullGrid(Number($('#reps').value) || null); grid.hidden = false; toggle.setAttribute('aria-expanded', 'true'); toggle.textContent = 'Fechar grade'; }
+        else { grid.innerHTML = ''; grid.hidden = true; toggle.setAttribute('aria-expanded', 'false'); toggle.textContent = 'Grade 1–30'; }
+        return;
+      }
       const btn = e.target.closest('[data-reps]'); if (!btn) return;
       selectRepsValue(btn.dataset.reps); tapFeedback();
     });
@@ -2049,7 +2083,11 @@
       const equipBtn = e.target.closest('[data-equip-title]');
       if (equipBtn) { equipTitle(equipBtn.dataset.equipTitle); return; }
       const btn = e.target.closest('button'); if (!btn) return;
-      if (btn.id === 'refreshRankBtn') { if (state.online?.token) await syncOnlineProfile(); await refreshRanking(); }
+      if (btn.id === 'refreshRankBtn') {
+        const label = btn.textContent; btn.disabled = true; btn.textContent = 'Atualizando…'; btn.setAttribute('aria-busy', 'true');
+        try { if (state.online?.token) await syncOnlineProfile(); await refreshRanking(); }
+        finally { btn.disabled = false; btn.textContent = label; btn.removeAttribute('aria-busy'); }
+      }
       else if (btn.id === 'activateRankBtn') { await activateFromProfile(); }
     });
     $('#profileContent').addEventListener('input', e => {

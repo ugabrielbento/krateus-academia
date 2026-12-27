@@ -66,9 +66,17 @@ async function skipRestIfOpen(page) {
   if (await isRestOpen(page)) { await jsClick(page.locator('#restSkip')); await page.waitForTimeout(45); return true; }
   return false;
 }
+async function selectReps(page, reps) {
+  const s = String(reps);
+  const quick = page.locator(`#repsGrid .rep-quick[data-reps="${s}"]`);
+  if (await quick.count()) { await jsClick(quick); return; }
+  const grid = page.locator('#repFullGrid');
+  if (await grid.isHidden()) await jsClick(page.locator('#toggleRepGrid'));
+  await jsClick(page.locator(`#repFullGrid [data-reps="${s}"]`));
+}
 async function submitSet(page, load = '20', reps = '8') {
   await page.locator('#load').fill(String(load));
-  await jsClick(page.locator(`#repsGrid [data-reps="${reps}"]`));
+  await selectReps(page, reps);
   await jsClick(page.locator('#completeSetBtn')); await page.waitForTimeout(60);
 }
 async function completeSession(page, { load = '20', reps = '8' } = {}) {
@@ -271,6 +279,7 @@ await test('home: calendário é a tela inicial, sem boas-vindas, dia atual dest
   assert.equal(await page.locator('#choose').count(), 0);
   assert.equal(await page.locator('#homeView').isVisible(), true);
   assert.equal(await page.locator('#executionView').isHidden(), true);
+  assert.equal(await page.locator('#dock button:not([hidden]) .dock-ico').count(), 5, 'dock tem ícones nas 5 abas visíveis');
   assert.match(await page.title(), /KRATEUS FIT — Musculação e Treino/);
   assert.ok(!/grátis|gratis|personal/i.test(await page.title()), 'título sem "grátis" ou "personal"');
   assert.equal(await page.locator('#dayDetails h2').innerText(), 'Quadríceps e panturrilhas');
@@ -665,10 +674,26 @@ await test('carga e repetições: chips de carga, grade 1–30, histórico pré-
   const { page, errors } = ctx;
   await page.locator('#dayDetails [data-action="start-session"]').click(); await page.waitForTimeout(400);
   assert.equal(await page.locator('#load').inputValue(), '', 'sem histórico começa vazio');
-  assert.equal(await page.locator('#repsGrid .rep-btn').count(), 30, 'botões de repetição de 1 a 30');
+  assert.equal(await page.locator('#repsGrid .rep-btn.rep-quick').count(), 4, 'quatro atalhos de repetição mais usados (8/10/12/15 por padrão)');
+  assert.deepEqual(await page.locator('#repsGrid .rep-btn.rep-quick').allInnerTexts(), ['8', '10', '12', '15']);
+  assert.equal(await page.locator('#repFullGrid').isHidden(), true, 'grade 1–30 começa recolhida');
   assert.equal(await page.locator('#reps').inputValue(), '', 'repetição sem seleção inicial');
+  await jsClick(page.locator('#toggleRepGrid'));
+  assert.equal(await page.locator('#repFullGrid').isVisible(), true);
+  assert.equal(await page.locator('#repFullGrid .rep-btn').count(), 30, 'grade completa tem 30 opções quando aberta');
+  await jsClick(page.locator('#toggleRepGrid'));
+  await jsClick(page.locator('#repsGrid .rep-quick[data-reps="10"]'));
+  assert.equal(await page.locator('#reps').inputValue(), '10');
+  await jsClick(page.locator('[data-rep-step="1"]'));
+  assert.equal(await page.locator('#reps').inputValue(), '11', 'botão + aumenta a repetição personalizada');
+  await jsClick(page.locator('[data-rep-step="-1"]'));
+  assert.equal(await page.locator('#reps').inputValue(), '10', 'botão − diminui a repetição personalizada');
+  assert.equal(await page.locator('#repCustomValue').innerText(), '10');
   const chipsText = await page.locator('#loadChips').innerText();
-  for (const n of ['1 kg', '10 kg', '15 kg', '100 kg']) assert.ok(chipsText.includes(n), `chip de carga ${n}`);
+  for (const n of ['1 kg', '10 kg', '15 kg']) assert.ok(chipsText.includes(n), `chip de carga ${n}`);
+  await jsClick(page.locator('#loadChips .load-more summary'));
+  assert.ok((await page.locator('#loadChips').innerText()).includes('100 kg'), 'cargas maiores ficam em Mais cargas');
+  await jsClick(page.locator('#loadChips .load-more summary'));
   await jsClick(page.locator('#loadChips [data-load-value="15"]'));
   assert.equal(await page.locator('#load').inputValue(), '15');
   assert.ok(await page.locator('#loadChips [data-load-value="15"]').evaluate(el => el.classList.contains('active')));
@@ -689,6 +714,7 @@ await test('carga e repetições: chips de carga, grade 1–30, histórico pré-
   st = await stateOf(page);
   assert.equal(st.lastLoads.Leg_Press, 20.5); assert.equal(st.lastReps.Leg_Press, 12);
   await skipRestIfOpen(page);
+  assert.deepEqual(await page.locator('#repsGrid .rep-btn.rep-quick').allInnerTexts(), ['12', '10', '8', '15'], 'mais usados se reordenam pelo uso do aluno');
   // recarregar no meio da sessão mantém histórico e pré-seleção
   await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 }); await page.waitForTimeout(400);
   await page.locator('#activeBanner [data-action="continue-session"]').click(); await page.waitForTimeout(350);
@@ -845,6 +871,11 @@ await test('IMC, biblioteca 743 sem 3D e gamificação com mascote apenas no mod
   assert.equal(await page.locator('#total').innerText(), '743 de 743');
   assert.equal(await page.locator('#pageLib').innerText(), '1 / 38');
   assert.equal(await page.locator('#lib canvas').count(), 0, 'biblioteca não pode ter visualizador 3D');
+  assert.equal(await page.locator('#filters > select').count(), 2, 'só dois filtros primários ficam visíveis');
+  assert.equal(await page.locator('#advancedFilters').evaluate(el => el.open), false, 'filtros avançados começam recolhidos');
+  await page.locator('#advancedFilters summary').click();
+  assert.equal(await page.locator('#advancedFilters').evaluate(el => el.open), true, 'Mais filtros abre os filtros avançados');
+  await page.locator('#advancedFilters summary').click();
   await page.locator('#query').fill('Rosca com halteres');
   const idx = await page.evaluate(() => [...document.querySelectorAll('#listLib details')].findIndex(d => d.querySelector('summary')?.firstChild?.textContent === 'Rosca com halteres'));
   assert.ok(idx >= 0); const card = page.locator('#listLib details').nth(idx);

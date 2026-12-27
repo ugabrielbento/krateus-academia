@@ -150,6 +150,20 @@ Geradas capturas sem relógio falso, offline: `reports/shots/desktop-home.png`, 
 - `node tests/engine-v21.test.mjs`: **15/15 PASS**; `rank-api` **1/1**, `profile-ranking` **1/1**, `admin-teacher` **1/1**.
 - `node scripts/prepare-deploy.mjs` e smoke do pacote Node: `GET /` 200, `GET /social-card.jpg` 200 `image/jpeg`, `GET /api/health` 200; site local em `http://127.0.0.1:8770/`.
 
+## Atualização v21 (27/12/2026) - ícones, centralização, mobile sem scrollbar e repetições personalizadas
+
+- Dock inferior recebeu ícones SVG e layout centralizado (ícone acima do rótulo) nas 7 abas; Som ganhou ícone; hero/logo/CTA centralizados no mobile; títulos, lead, troca de formulário e nota de conta centralizados nos cartões de auth/onboarding; `day-actions` e chips de carga centralizados.
+- Mobile (`max-width: 730px`): barra de rolagem escondida em todos os elementos (`scrollbar-width:none`, `::-webkit-scrollbar{display:none}`) e `overflow-x:hidden`, mantendo rolagem por toque.
+- Repetições: bloco **Mais usados** dinâmico com 4 atalhos (padrão 8/10/12/15, reordenados pelo histórico de séries + última repetição), bloco **Personalizado** com − / + e valor central (1–999) e botão laranja **Grade 1–30** que abre/fecha a grade completa (30 botões; 10 colunas desktop, 6 mobile). Botões ativos laranja com texto branco. Corrigido o `<output>` que herdava 200×200px do cronômetro antigo.
+- `node tests/e2e-v21.mjs`: **24/24 PASS** com novas asserções de ícones no dock, 4 atalhos mais usados, grade recolhida/aberta com 30 opções, botões −/+, reordenação dinâmica (12/10/8/15) e “Mais cargas”. `engine 15/15`, `rank-api 1/1`, `rank-api-security OK`, `profile-ranking 1/1`, `admin-teacher 1/1`; capturas em `reports/_ui-review/30`–`34`.
+
+## Atualização v21 (27/12/2026) - Leis de UX (laws-of-ux) aplicadas
+
+- `node tests/e2e-v21.mjs`: **24/24 PASS** com novas asserções: biblioteca com 2 selects primários e `<details id="advancedFilters">` recolhido/abrindo; 14 atalhos de repetição; “Mais cargas” abre/fecha e expõe 100 kg; ordem CTA antes da lista e barra sticky.
+- `node tests/profile-ranking.mjs`: **1/1 OK**; `tests/admin-teacher.mjs`: **1/1 OK**; `tests/engine-v21.test.mjs`: **15/15**; `tests/rank-api.test.mjs`: **1/1**; `tests/rank-api-security.test.mjs`: **OK**.
+- Capturas da revisão após ajustes: `reports/_ui-review/20-signup-desktop.png`, `21-home-desktop.png`, `22-exec-desktop.png`, `23-exec-desktop-more.png`, `24-lib-desktop.png`, `25-lib-open-desktop.png`, `26-home-mobile.png`, `27-exec-mobile.png`; console sem erros; sem overflow em 390×844.
+- `build-v21` e `prepare-deploy` regenerados.
+
 ## Atualização v21 (27/12/2026) - melhorias de UI/UX da revisão como usuário
 
 - Revisão visual em Chrome real (1440×950 e 390×844, `file://`): capturas em `reports/_ui-review/01`–`14`. Problemas encontrados: cabeçalho da execução ficava fora da tela ao iniciar o treino (scroll ia para `#execContent`); CTA de iniciar treino ficava abaixo da lista de exercícios no celular; lista de 100 títulos sem busca/filtro; texto técnico na biblioteca.

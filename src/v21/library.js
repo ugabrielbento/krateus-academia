@@ -36,18 +36,25 @@
   rows.forEach(r => { r.str = norm([r.n, r.en || '', ...(r.m || []), ...(r.s || []), ...(r.t || [])].join(' ')); });
   rows.sort((a, b) => Number(Boolean(gifFor(b))) - Number(Boolean(gifFor(a))) || a.n.localeCompare(b.n, 'pt-BR'));
 
-  const filters = [
+  const filterDefs = [
     ['Músculo', r => r.m || []],
     ['Equipamento', r => [r.t[0]]],
     ['Nível', r => [r.t[1]]],
     ['Categoria', r => [r.t[2]]],
     ['Alertas', r => (r.f && r.f.length ? r.f : ['Sem alertas'])],
     ['Visual', r => [...(gifFor(r) ? ['Com GIF'] : ['Sem GIF']), ...(equip(r) != null ? ['Com equipamento ilustrado'] : [])]],
-  ].map(([title, get]) => {
+  ];
+  const advancedDetails = document.createElement('details');
+  advancedDetails.className = 'advanced-filters'; advancedDetails.id = 'advancedFilters';
+  advancedDetails.append(node('summary', 'Mais filtros — nível, categoria, alertas e visual'));
+  const advancedGrid = node('div'); advancedGrid.className = 'advanced-grid'; advancedDetails.append(advancedGrid);
+  const advancedTitles = new Set(['Nível', 'Categoria', 'Alertas', 'Visual']);
+  const filters = filterDefs.map(([title, get]) => {
     const s = document.createElement('select'); s.setAttribute('aria-label', title); s.add(new Option(title, ''));
     for (const v of [...new Set(rows.flatMap(get))].sort((a, b) => a.localeCompare(b, 'pt-BR'))) s.add(new Option(v, v));
-    $('#filters').append(s); s.onchange = () => show(0); return [s, get];
+    (advancedTitles.has(title) ? advancedGrid : $('#filters')).append(s); s.onchange = () => show(0); return [s, get];
   });
+  $('#filters').append(advancedDetails);
 
   function show(k) {
     page = k;
