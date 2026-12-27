@@ -150,7 +150,13 @@ Geradas capturas sem relógio falso, offline: `reports/shots/desktop-home.png`, 
 - `node tests/engine-v21.test.mjs`: **15/15 PASS**; `rank-api` **1/1**, `profile-ranking` **1/1**, `admin-teacher` **1/1**.
 - `node scripts/prepare-deploy.mjs` e smoke do pacote Node: `GET /` 200, `GET /social-card.jpg` 200 `image/jpeg`, `GET /api/health` 200; site local em `http://127.0.0.1:8770/`.
 
-## Atualização v21 (26/12/2026) — correção do logo cortado (entrada e splash)
+## Atualização v21 (26/12/2026) - login com senha staff atualizada e Pages estático
+
+- Diagnóstico: o login em conta local antiga comparava apenas o hash local; depois de rotacionar a senha staff no servidor, a senha nova era recusada com “CPF, usuário, e-mail ou senha inválidos.” antes de chamar a API. No GitHub Pages estático o POST `/api/admin/login` retorna 405 (não há API Node), caindo no mesmo erro genérico.
+- Correção: na conta local com login correspondente e hash divergente, o app valida a senha nova no servidor, atualiza salt/hash local e entra; no host estático sem `/api`, mostra aviso para criar conta local.
+- `node tests/admin-teacher.mjs` cobre a conta staff local com hash antigo e a senha atual do servidor; suíte completa reexecutada (engine 15/15, rank-api 1/1, e2e 24/24, perfil 1/1, admin 1/1).
+
+## Atualização v21 (26/12/2026) - correção do logo cortado (entrada e splash)
 
 - Diagnóstico: com `background-clip: text`, o gradiente só pinta dentro da caixa do span; as letras itálicas do Impact ultrapassavam essa caixa na base e nas laterais, deixando o logo com aspecto cortado na entrada e na tela de carregamento.
 - Correção: `line-height: 1` em `.gate-logo`/`.splash-logo` e `padding: .08em .14em` com margens negativas equivalentes em `.logo-krateus` e `.logo-fit`; mesma proteção no logo do card.

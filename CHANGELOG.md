@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## [Login com senha staff atualizada e aviso no GitHub Pages estático] — 2026-12-26
+
+### Corrigido
+
+- Conta local antiga (hash de senha antiga, ex.: conta staff/admin criada antes da troca de `KRATEUS_ADMIN_PASSWORD`) recusava a senha nova com “CPF, usuário, e-mail ou senha inválidos.” mesmo o servidor aceitando. Agora, quando o login é o mesmo da conta local e o hash local não confere, o app valida a senha nova no servidor (`/api/admin/login` ou `/api/login`), atualiza salt/hash local e entra; senha errada continua recusada e contas diferentes nunca são misturadas.
+- No GitHub Pages estático (sem `/api`), o login sem conta local agora mostra o aviso “Este endereço é a versão estática (sem servidor). Use ‘Criar conta’…” em vez do erro genérico de credenciais inválidas; o login staff/admin continua exclusivo do servidor Node local.
+- `tests/admin-teacher.mjs` cobre o caso da conta staff local com hash desatualizado, verificando o login com a senha atual do servidor e o novo hash local.
+- Build v21 e branch `gh-pages` atualizados para o app publicado no mesmo link.
+
 ## [App no GitHub Pages no lugar da página de apresentação] — 2026-12-26
 
 ### Removido

@@ -395,10 +395,15 @@
       // Navegador sem conta local: valida no servidor (CPF ou conta staff/admin) e cria a conta local a partir do perfil.
       if (!acc) {
         if (!API_AVAILABLE) { err.textContent = 'CPF, usuário, e-mail ou senha inválidos.'; return; }
-        let serverRes = null;
-        if (id.type === 'cpf') { const r = await apiRequest('/api/login', { method: 'POST', body: { cpf: id.login, password: pass } }); if (r.ok && r.token) serverRes = r; }
-        if (!serverRes) { const r = await apiRequest('/api/admin/login', { method: 'POST', body: { login: id.login, password: pass } }); if (r.ok && r.token) serverRes = r; }
-        if (!serverRes) { err.textContent = 'CPF, usuário, e-mail ou senha inválidos.'; return; }
+        let serverRes = null; let serverStatus = 0;
+        if (id.type === 'cpf') { const r = await apiRequest('/api/login', { method: 'POST', body: { cpf: id.login, password: pass } }); if (r.status) serverStatus = r.status; if (r.ok && r.token) serverRes = r; }
+        if (!serverRes) { const r = await apiRequest('/api/admin/login', { method: 'POST', body: { login: id.login, password: pass } }); if (r.status) serverStatus = r.status; if (r.ok && r.token) serverRes = r; }
+        if (!serverRes) {
+          err.textContent = serverStatus === 404 || serverStatus === 405
+            ? 'Este endereço é a versão estática (sem servidor). Use “Criar conta” para criar uma conta local neste navegador; o login staff/admin funciona pelo servidor local.'
+            : 'CPF, usuário, e-mail ou senha inválidos.';
+          return;
+        }
         const salt = randomSalt(); const passwordHash = await hashPassword(pass, salt); const isCpf = id.type === 'cpf';
         const loginHash = isCpf ? await hashPassword('cpf:' + id.login, salt) : null;
         if (!passwordHash || (isCpf && !loginHash)) { err.textContent = 'Não foi possível proteger a senha neste navegador. Use Chrome ou Edge atualizado.'; return; }
@@ -425,7 +430,21 @@
           else if (acc.login && /^\d{11}$/.test(acc.login)) loginOk = id.login === acc.login;
         }
       } else loginOk = id.login === acc.login;
-      if (!loginOk || !passwordHash || passwordHash !== acc.passwordHash) { err.textContent = 'CPF, usuário, e-mail ou senha inválidos.'; return; }
+      if (!loginOk || !passwordHash) { err.textContent = 'CPF, usuário, e-mail ou senha inválidos.'; return; }
+      // A conta local pode guardar uma senha antiga depois de a senha ser trocada no servidor (ex.: staff/admin).
+      // Confirma a senha nova no servidor usando o mesmo login da conta local; nunca mistura duas contas.
+      if (passwordHash !== acc.passwordHash) {
+        const serverRes = API_AVAILABLE ? (id.type === 'cpf' ? await serverLoginAccount(id.login, pass) : await serverAdminLogin(id.login, pass)) : { ok: false };
+        const newSalt = serverRes.ok ? randomSalt() : null;
+        const newPasswordHash = newSalt ? await hashPassword(pass, newSalt) : null;
+        const newLoginHash = newSalt && id.type === 'cpf' ? await hashPassword('cpf:' + id.login, newSalt) : null;
+        if (serverRes.ok && newPasswordHash && (id.type !== 'cpf' || newLoginHash)) {
+          acc.salt = newSalt; acc.passwordHash = newPasswordHash;
+          if (id.type === 'cpf') { acc.loginType = 'cpf'; acc.loginHash = newLoginHash; acc.login = null; }
+          state.auth.signedIn = true; save(); e.target.reset(); goToHomeAfterAuth(); return;
+        }
+        err.textContent = 'CPF, usuário, e-mail ou senha inválidos.'; return;
+      }
       // Contas antigas com CPF em texto puro migram para hash local no primeiro login.
       if (acc.loginType === 'cpf' && !acc.loginHash && id.type === 'cpf') {
         const lh = await hashPassword('cpf:' + id.login, acc.salt);

@@ -2,6 +2,7 @@
 // conta staff/admin criada para o administrador e promoção de aluno a professor pelo painel admin.
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -55,6 +56,17 @@ try {
   await ap.locator('#logoutBtn').click(); await ap.waitForTimeout(120);
   assert.equal(await ap.locator('#loginForm').isVisible(), true); assert.equal(await ap.locator('#signupForm').isHidden(), true);
   assert.match(await ap.locator('#loginAccountHint').innerText(), /Conta neste dispositivo: Administrador Krateus/);
+
+  // 1b) Conta staff local com senha desatualizada: login com a senha atual do servidor atualiza o hash local
+  const staleHash = 'sha256:' + crypto.createHash('sha256').update(st.auth.account.salt + ':senha-antiga').digest('hex');
+  await ap.evaluate(hash => { const raw = JSON.parse(localStorage.getItem('kfsetsV8')); raw.auth.account.passwordHash = hash; raw.auth.signedIn = false; localStorage.setItem('kfsetsV8', JSON.stringify(raw)); }, staleHash);
+  await ap.reload({ waitUntil: 'load' }); await ap.waitForTimeout(300);
+  await ap.locator('#loginId').fill('admin'); await ap.locator('#loginPass').fill('adminpass');
+  await ap.locator('#loginForm button[type=submit]').click(); await ap.locator('#adminView').waitFor({ state: 'visible' });
+  st = await ap.evaluate(() => window.KrateusApp.getState());
+  assert.equal(st.auth.account.role, 'admin', 'senha atual do servidor mantém o papel admin');
+  assert.equal(st.auth.account.passwordHash, 'sha256:' + crypto.createHash('sha256').update(st.auth.account.salt + ':adminpass').digest('hex'), 'hash local atualizado para a senha nova');
+  await ap.locator('#logoutBtn').click(); await ap.waitForTimeout(120);
 
   // 2) Candidato cria conta por CPF: começa aluno e não vê painel admin/professor
   const cand = await fresh(); candCtx = cand.ctx; const cp = cand.page;
