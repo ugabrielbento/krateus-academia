@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [OpenPencil mobile v2 — Treino primeiro (proposta para aprovação)] — 2026-12-27
+
+- **Nova página no arquivo `design/krateus-fit-MOBILE.FIG`:** `03 · Mobile v2 — Treino primeiro`, com quadro de proposta, 6 telas mobile 390×844 (sem barras de rolagem), fluxo de interação e notas de aprovação.
+- **Entrada direta no treino:** tela **24 Treino de hoje** concentra demo 2D, séries, progresso e “Registrar série 1”; o calendário vira **ícone minúsculo de 36px no canto superior direito**, que abre **25 Calendário** em sheet (mês, legenda, próximos treinos; toque em outro dia carrega o treino daquele dia). O CTA do 23 Plano pronto passou a “Ir para o meu treino”.
+- **Só abre o que foi solicitado:** **26 Registrar série** (sheet padrão) traz carga, **Mais usados refinado** (4 cartões com número, legenda de uso “último/3× usado/2× usado/1× usado” e mini barra de uso, ordenados pelo histórico), “Outro valor” recolhido e “Concluir série” dentro da folha. **27** abre só o stepper personalizado + botão “Abrir Grade 1–30”; **28** abre a Grade 1–30 (30 números; ativo laranja com texto branco); **29** abre “Como fazer” sob demanda.
+- **Dock persistente mobile:** Treino (ativo, reutilizando o ícone da casa/halter), Biblioteca, Anatomia, IMC e Perfil, com os WebP próprios. Sem rolagem: todas as telas são viewport única.
+- **Status:** proposta visual para aprovação; o app em código ainda não foi alterado nesta etapa.
+
 ## [OpenPencil mobile: menu persistente e entrevista IA no cadastro] — 2026-12-27
 
 - **Menu que sumiu corrigido no protótipo:** Biblioteca (06), IMC (07), Perfil & Ranking (08) e Anatomia 3D (15) deixaram de ser modais sobre a home e viraram **telas cheias de telefone com o mesmo menu inferior fixo** (Início, Biblioteca, Anatomia, IMC, Perfil; aba ativa em âmbar). O menu também permanece em 04 Início, 11 Professor e 12 Admin (6 abas). Execução, entrevista e modais mantêm voltar/fechar.
