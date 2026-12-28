@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [Design mobile completo no OpenPencil] — 2026-12-27
+
+- **Arquivo fonte:** `design/krateus-fit-MOBILE.fig` (OpenPencil 0.19.0, ~721 KB), salvo a partir do app desktop. Contém 3 páginas: **00 · Mobile — Telas** (15 telas mobile 390px: Entrar, Criar conta, Onboarding, Início/Calendário, Execução, Biblioteca, IMC, Perfil & Ranking, Estrada de Conquistas, Treino concluído, Professor, Admin, Descanso, Ajustar plano e Anatomia 3D), **01 · Protótipo & Fluxos** (mapa de rotas + spec de interação) e **02 · Design System** (tokens, tipografia, botões, inputs/chips, dock e acessibilidade).
+- **Fidelidade ao app:** usa os ícones WebP próprios de `assets/brand/ui/` no dock e no Som, superfícies navy/laranja, CTAs com texto branco (`#B84700 → #C45600`), calendário de 40px e revelação progressiva. Sem mídia de terceiros embutida; fontes Inter e Inter Black Itálico (substituto compatível do Impact Itálico, que não estava disponível no host) — `get_font_status` sem pendências.
+- **Ambiente:** `@open-pencil/mcp` atualizado de 0.18.0 para **0.19.0** (compatível com o app 0.19.0), servidor MCP local ativo em `127.0.0.1:7600` e documento salvo com Ctrl+S no projeto. Próxima etapa sugerida: telas desktop 1440×950 e componentes Reka interativos no preview.
+
 ## [Mobile compacto, revelação progressiva, dock centralizado e texto branco nos CTAs] — 2026-12-27
 
 - **Mobile mais compacto (`@media max-width:730px`):** paddings e margens reduzidos no cabeçalho, cards, login/cadastro/onboarding, calendário (células de 40px, mês e legenda menores), card do dia, execução (palco Anatomia 3D/Execução, metadados, campos de carga/repetições e botão Concluir série), IMC, biblioteca e diálogos; dock inferior mais baixo, com fonte 10px e ícones de 28px (26px em ≤360px).
