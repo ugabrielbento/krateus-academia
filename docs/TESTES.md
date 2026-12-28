@@ -150,6 +150,13 @@ Geradas capturas sem relógio falso, offline: `reports/shots/desktop-home.png`, 
 - `node tests/engine-v21.test.mjs`: **15/15 PASS**; `rank-api` **1/1**, `profile-ranking` **1/1**, `admin-teacher` **1/1**.
 - `node scripts/prepare-deploy.mjs` e smoke do pacote Node: `GET /` 200, `GET /social-card.jpg` 200 `image/jpeg`, `GET /api/health` 200; site local em `http://127.0.0.1:8770/`.
 
+## Atualização v21 (27/12/2026) - mobile compacto, revelação progressiva, dock centralizado e texto branco
+
+- Em `@media(max-width:730px)` o layout ficou compacto: cabeçalho, cards, login/cadastro/onboarding, calendário (células 40px, legenda/mês menores), card do dia, execução (palco e formulário), IMC, biblioteca e diálogos com paddings/fontes reduzidos; `#dock` mais baixo (ícones 28px, 26px em ≤360px, fonte 10px) e centralizado (`left:0;right:0;transform:none`, abas `flex:1 1 0`, ícones `margin:0 auto`, rótulos centralizados).
+- Revelação progressiva: `<details>` recolhidos por padrão para `authMore` (“Sobre esta conta”), “Depois do cadastro”, `calHelp` (“Regras do calendário”), `dayHelp` (“Como funciona o treino semanal”) e `imcHelp` (“Entenda o IMC e referências”); `nextCard` (“Próximos treinos”) é `<details open>` no desktop e fechado no mobile por `matchMedia('(max-width:730px)')`.
+- Texto branco em superfícies laranja/amarelo: `button.primary`, `.gate-cta`, `#cheer`, `.splash-ring span`, trail dots ativos, avatar de perfil e 1º lugar do ranking; gradiente `#b84700 → #c45600` e `text-shadow` para legibilidade (contraste com branco ≳4,5:1).
+- `node tests/e2e-v21.mjs`: **24/24 PASS**, incluindo novas asserções: CTA e botão laranja com `color:rgb(255,255,255)`, `authMore` fechado/abrindo no mobile, célula do calendário ≤42px, `nextCard`/`calHelp`/`dayHelp` fechados no mobile, abertura de Próximos treinos e centralização matemática da barra/ícones/rótulos. Capturas em `reports/_ui-review/40`–`46` (console limpo).
+
 ## Atualização v21 (27/12/2026) - ícones, centralização, mobile sem scrollbar e repetições personalizadas
 
 - Dock inferior recebeu ícones SVG e layout centralizado (ícone acima do rótulo) nas 7 abas; Som ganhou ícone; hero/logo/CTA centralizados no mobile; títulos, lead, troca de formulário e nota de conta centralizados nos cartões de auth/onboarding; `day-actions` e chips de carga centralizados.

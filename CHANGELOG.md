@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [Mobile compacto, revelação progressiva, dock centralizado e texto branco nos CTAs] — 2026-12-27
+
+- **Mobile mais compacto (`@media max-width:730px`):** paddings e margens reduzidos no cabeçalho, cards, login/cadastro/onboarding, calendário (células de 40px, mês e legenda menores), card do dia, execução (palco Anatomia 3D/Execução, metadados, campos de carga/repetições e botão Concluir série), IMC, biblioteca e diálogos; dock inferior mais baixo, com fonte 10px e ícones de 28px (26px em ≤360px).
+- **Informações só quando necessárias (Hick/Cognitive Load):** textos de apoio viraram `<details>`: **Sobre esta conta** e **Depois do cadastro** (login/onboarding), **Regras do calendário**, **Como funciona o treino semanal** e **Entenda o IMC e referências**. **Próximos treinos** agora é um `<details id="nextCard">` recolhido por padrão no mobile (`matchMedia('(max-width:730px)')`) e aberto no desktop, preservando os testes existentes.
+- **Barra de navegação centralizada no mobile:** `#dock` fixa de ponta a ponta (`left:0;right:0;transform:none`), abas `flex:1 1 0` com `align-items:center; justify-content:center; text-align:center`, ícones com `margin:0 auto` e rótulos em bloco centralizados; teste E2E mede o centro de cada ícone/rótulo e da barra.
+- **Texto branco em fundos amarelo/laranja:** `button.primary`, `.gate-cta`, `#cheer`, `.splash-ring span`, `.trail-node.is-current/.is-claimable .trail-dot`, `.profile-avatar` e `.rank-list li:nth-child(1) .rank-pos` passaram a usar `color:#fff` com `text-shadow` sutil; os gradientes laranja foram aprofundados para `#b84700 → #c45600` (contraste ≳4,5:1 com branco).
+- **Testes:** `tests/e2e-v21.mjs` ganhou asserções de CTA branco, `authMore` recolhido/abrindo no mobile, célula do calendário ≤42px, `nextCard`/`calHelp`/`dayHelp` recolhidos, abertura de Próximos treinos e centralização de ícones/rótulos do dock; capturas novas em `reports/_ui-review/40`–`46`.
+
 ## [Ícones do dock e som gerados com Nano Banana (Gemini)] — 2026-12-27
 
 - **8 ícones originais gerados no Nano Banana** pelo navegador autenticado (Gemini), no mesmo estilo visual (traço laranja `#ff931e` com acento ciano, fundo azul-marinho): `nav-home`, `nav-library`, `nav-anatomy`, `nav-imc`, `nav-profile`, `nav-teacher`, `nav-admin` e `icon-sound`, salvos em `assets/brand/ui/*.webp`. **Refinados em 256×256** a partir das artes originais de 1024×1024 (recorte central de 488px com downscale de alta qualidade, sem o upscale intermediário da versão 128px), deixando traços e brilho nítidos em telas de alta densidade.

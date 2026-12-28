@@ -212,6 +212,11 @@ await test('conta local: cadastro com CPF, onboarding mulher/glúteos, plano sem
   const mctx = await openApp({ time: T(2026, 12, 9), fresh: true, viewport: { width: 390, height: 844 } });
   const mp = mctx.page; const mOverflow = () => mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.equal(await mp.locator('#authView').isVisible(), true); assert.equal(await mp.locator('#loginForm').isVisible(), true); assert.ok(await mOverflow() <= 1, 'overflow no login');
+  assert.equal(await mp.locator('#heroStartBtn').evaluate(el => getComputedStyle(el).color), 'rgb(255, 255, 255)', 'CTA com texto branco');
+  assert.equal(await mp.locator('#authMore').evaluate(el => el.open), false, 'nota da conta recolhida por padrão no mobile');
+  assert.equal(await mp.locator('#authMore .auth-note').isVisible(), false, 'detalhe da conta só aparece ao expandir');
+  await mp.locator('#authMore > summary').click(); await mp.waitForTimeout(50);
+  assert.equal(await mp.locator('#authMore .auth-note').isVisible(), true, 'nota da conta abre ao tocar');
   await mp.locator('#showSignupBtn').click(); await mp.waitForTimeout(60);
   assert.equal(await mp.locator('#signupForm').isVisible(), true); assert.ok(await mOverflow() <= 1, 'overflow no cadastro');
   await mp.locator('#signupName').fill('Ana'); await mp.locator('#signupSurname').fill('Costa');
@@ -1083,6 +1088,31 @@ await test('mobile 390x844: home, execução, plano, biblioteca e IMC sem overfl
   const { page, errors } = ctx;
   const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(await overflow() <= 1, 'overflow no home');
+  // compactação mobile e revelação progressiva
+  assert.equal(await page.locator('#dayDetails [data-action="start-session"]').evaluate(el => getComputedStyle(el).color), 'rgb(255, 255, 255)', 'botão laranja com texto branco');
+  assert.equal(await page.locator('#nextCard').evaluate(el => el.open), false, 'próximos treinos recolhidos no mobile');
+  assert.equal(await page.locator('#calHelp').evaluate(el => el.open), false, 'regras do calendário recolhidas');
+  assert.equal(await page.locator('#dayHelp').evaluate(el => el.open), false, 'ajuda semanal recolhida');
+  const calCellH = await page.locator('#calendarGrid .cal-day').first().evaluate(el => el.getBoundingClientRect().height);
+  assert.ok(calCellH <= 42, `célula do calendário compacta (${calCellH}px)`);
+  const nav = await page.evaluate(() => {
+    const dock = document.querySelector('#dock'); const dr = dock.getBoundingClientRect();
+    const wrong = [];
+    for (const btn of [...dock.querySelectorAll('button')].filter(b => b.offsetParent !== null)) {
+      const br = btn.getBoundingClientRect(); const mid = br.left + br.width / 2;
+      const ico = btn.querySelector('.dock-ico').getBoundingClientRect();
+      const label = btn.querySelector('span').getBoundingClientRect();
+      if (Math.abs(ico.left + ico.width / 2 - mid) > 1.5) wrong.push(`${btn.id}:ícone`);
+      if (Math.abs(label.left + label.width / 2 - mid) > 1.5) wrong.push(`${btn.id}:rótulo`);
+    }
+    return { center: Math.abs(dr.left + dr.width / 2 - window.innerWidth / 2), wrong };
+  });
+  assert.ok(nav.center <= 1, 'barra de navegação centralizada no mobile');
+  assert.deepEqual(nav.wrong, [], 'ícones e rótulos das abas centralizados');
+  await page.locator('#nextCard > summary').click(); await page.waitForTimeout(60);
+  assert.equal(await page.locator('#nextCard').evaluate(el => el.open), true, 'próximos treinos abrem ao tocar');
+  assert.equal(await page.locator('#nextWorkouts .next-item').count(), 3);
+  await page.locator('#nextCard > summary').click();
   // perfil e estrada no mobile
   await page.locator('#openProfile').click(); await page.waitForTimeout(120);
   assert.equal(await page.locator('#profileDialog').evaluate(el => el.open), true);

@@ -2158,6 +2158,7 @@
     bindIMC();
     bindExecution();
     bindRestDialog();
+    if (window.matchMedia?.('(max-width:730px)').matches) $('#nextCard').open = false;
   }
 
   function dismissSplash() {

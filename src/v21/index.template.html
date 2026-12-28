@@ -91,7 +91,10 @@
         <button type="button" id="showSignupBtn" class="link-btn" hidden>Ainda não tem conta? <b>Criar conta</b></button>
         <button type="button" id="showLoginBtn" class="link-btn" hidden>Já tenho conta? <b>Entrar</b></button>
       </div>
-      <p class="auth-note">Conta local e offline neste dispositivo: os dados ficam salvos somente neste navegador. A senha é guardada como hash.</p>
+      <details class="auth-more" id="authMore">
+        <summary>Sobre esta conta</summary>
+        <p class="auth-note">Conta local e offline neste dispositivo: os dados ficam salvos somente neste navegador. A senha é guardada como hash.</p>
+      </details>
       <div id="authTeachers" class="teachers-block" hidden></div>
     </div>
   </div>
@@ -131,7 +134,10 @@
       <p id="onboardingError" class="form-error" role="alert"></p>
       <button type="submit" class="primary">Montar meu treino</button>
     </form>
-    <p class="auth-note">Depois você poderá ajustar nível, equipamentos, limitações e ênfase em “Ajustar plano”.</p>
+    <details class="auth-more">
+      <summary>Depois do cadastro</summary>
+      <p class="auth-note">Depois você poderá ajustar nível, equipamentos, limitações e ênfase em “Ajustar plano”.</p>
+    </details>
   </div>
 </section>
 
@@ -166,23 +172,29 @@
           <span><i class="legend-dot" style="background:#f3f7fc"></i>Descanso</span>
           <span><i class="legend-dot" style="background:#b62a3e"></i>Falta</span>
         </div>
-        <p class="mini-muted" style="margin:2px 0 0">Datas anteriores ao primeiro treino ficam neutras e não contam como falta. O descanso é opcional: você pode escolher um treino sugerido para o dia de descanso.</p>
+        <details class="cal-help" id="calHelp">
+          <summary>Regras do calendário</summary>
+          <p class="mini-muted">Datas anteriores ao primeiro treino ficam neutras e não contam como falta. O descanso é opcional: você pode escolher um treino sugerido para o dia de descanso.</p>
+        </details>
         <p id="calPreview" aria-live="polite"></p>
       </section>
       <section id="dayDetails" class="card day-card" aria-live="polite"></section>
     </div>
 
-    <section class="card next-card" aria-labelledby="nextTitle">
-      <div class="between"><h2 id="nextTitle">Próximos treinos</h2><small class="mini-muted">Toque para consultar no calendário</small></div>
+    <details class="card next-card" id="nextCard" aria-labelledby="nextTitle" open>
+      <summary class="next-summary"><span id="nextTitle" class="next-title">Próximos treinos</span><small class="mini-muted">Toque para consultar no calendário</small></summary>
       <div id="nextWorkouts"></div>
-    </section>
+    </details>
 
     <section class="card plan-bar" aria-label="Plano de hipertrofia">
       <div><b id="planSummary">Plano de hipertrofia</b><small id="planCycleInfo"></small><small id="planPendingNote" hidden></small></div>
       <button id="openPlan" class="ghost" type="button">Ajustar plano</button>
     </section>
     <section id="homeTeachers" class="card teachers-block" aria-label="Professores" hidden></section>
-    <p class="day-note" style="margin:10px 0 6px;font-size:12px;color:#b7cbe4">O treino semanal é montado a partir do seu cadastro. Escolha um dia no calendário e toque em <b>Iniciar treino</b>.</p>
+    <details class="day-help" id="dayHelp">
+      <summary>Como funciona o treino semanal</summary>
+      <p class="day-note">O treino semanal é montado a partir do seu cadastro. Escolha um dia no calendário e toque em <b>Iniciar treino</b>.</p>
+    </details>
   </section>
 
   <section id="teacherView" class="view" aria-label="Painel do professor" hidden></section>
@@ -380,8 +392,11 @@
   <section id="imcResult" hidden aria-live="polite"><small>Seu IMC</small><h2 id="imcValue"></h2><p id="imcCategory"></p></section>
   <p id="imcError" role="alert" style="color:#ffaaa6"></p>
   <details open><summary>Histórico de medidas</summary><div id="imcHistory"></div></details>
-  <p>IMC é uma medida de triagem, não mede gordura corporal nem distingue músculos de gordura. A interpretação pode variar em atletas, gestantes, crianças e adolescentes.</p>
-  <p><a href="https://abeso.org.br/calculadora-imc/" target="_blank" rel="noopener">Referência ABESO</a> · <a href="https://bvsms.saude.gov.br/bvs/publicacoes/orientacoes_coleta_analise_dados_antropometricos.pdf" target="_blank" rel="noopener">Ministério da Saúde</a></p>
+  <details class="imc-help" id="imcHelp">
+    <summary>Entenda o IMC e referências</summary>
+    <p>IMC é uma medida de triagem, não mede gordura corporal nem distingue músculos de gordura. A interpretação pode variar em atletas, gestantes, crianças e adolescentes.</p>
+    <p><a href="https://abeso.org.br/calculadora-imc/" target="_blank" rel="noopener">Referência ABESO</a> · <a href="https://bvsms.saude.gov.br/bvs/publicacoes/orientacoes_coleta_analise_dados_antropometricos.pdf" target="_blank" rel="noopener">Ministério da Saúde</a></p>
+  </details>
 </dialog>
 
 <!-- Biblioteca dos 897 exercícios (preservada, sem visualizador 3D) -->
