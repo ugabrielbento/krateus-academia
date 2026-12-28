@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## [OpenPencil mobile: menu persistente e entrevista IA no cadastro] — 2026-12-27
+
+- **Menu que sumiu corrigido no protótipo:** Biblioteca (06), IMC (07), Perfil & Ranking (08) e Anatomia 3D (15) deixaram de ser modais sobre a home e viraram **telas cheias de telefone com o mesmo menu inferior fixo** (Início, Biblioteca, Anatomia, IMC, Perfil; aba ativa em âmbar). O menu também permanece em 04 Início, 11 Professor e 12 Admin (6 abas). Execução, entrevista e modais mantêm voltar/fechar.
+- **Sistema de entrevista interativa com a agente Krateus IA:** 8 novas telas mobile 390px em `00 · Mobile — Telas`: **16 Boas-vindas IA, 17 Peso, 18 Altura, 19 Objetivo, 20 Rotina e limitações, 21 Resumo, 22 Analisando e 23 Plano pronto**. Conversa em PT-BR com avatar, bolhas, progresso “etapa X de 5”, teclado numérico mobile para peso (30–250 kg), altura (100–250 cm com IMC em tempo real), objetivo em cartões (massa, emagrecer, glúteos), nível/local/limitações, resumo com “Editar” em cada resposta e plano inicial de 5 dias com aviso CREF.
+- **Fluxos e regras:** página `01 · Protótipo & Fluxos` ganhou o quadro **“Menu que não some + cadastro por entrevista”** e a spec foi atualizada com rotas, guardrails do agente (sem diagnóstico médico, IMC triagem, filtro conservador, dados locais) e implementação pendente de backend/credenciamento de IA. Onboarding antigo (03) marcado como legado.
+- **Arquivo:** `design/krateus-fit-MOBILE.FIG` atualizado (~887 KB, OpenPencil 0.19.0, 23 telas + fluxos + design system), salvo pelo app; fontes `Inter`/`Inter Black Itálico`, sem avisos.
+
 ## [Design mobile completo no OpenPencil] — 2026-12-27
 
 - **Arquivo fonte:** `design/krateus-fit-MOBILE.fig` (OpenPencil 0.19.0, ~721 KB), salvo a partir do app desktop. Contém 3 páginas: **00 · Mobile — Telas** (15 telas mobile 390px: Entrar, Criar conta, Onboarding, Início/Calendário, Execução, Biblioteca, IMC, Perfil & Ranking, Estrada de Conquistas, Treino concluído, Professor, Admin, Descanso, Ajustar plano e Anatomia 3D), **01 · Protótipo & Fluxos** (mapa de rotas + spec de interação) e **02 · Design System** (tokens, tipografia, botões, inputs/chips, dock e acessibilidade).
