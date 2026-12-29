@@ -10,9 +10,9 @@ Fase: **visual/protótipo no OpenPencil** · Página: **`V22 — Redesign Clean`
 | Professores públicos | A02 (lista); A06 Perfil público | default / toque para abrir | tocar em professor | Nome, título, XP, aula(s), aluno(s), emblemas; somente dados públicos | `app.js` (`publicTeachersHtml`, `openTeacherProfile`) | OK |
 | Onboarding real | B01 Sexo; B02 Objetivo; B03 Nível; B04 Local; B05 Plano pronto | selecionado / plano pronto | responder 4 perguntas / continuar | 4 perguntas determinísticas, sem IA; perfil mulher prioriza 3 dias inferiores e 2 superiores; homem 3 superiores e 2 inferiores; glúteos só no perfil mulher; leva ao Início | `engine.js` (`planFromOnboarding`), `tests/engine-v21.test.mjs` | Limitações só em Ajustar plano |
 | Início — treino de hoje | C01 Início; C02 Em andamento | previsto / em andamento | iniciar / continuar / cancelar | Treino de hoje, grupos, séries, próximos 3, acesso ao plano e professores; não duplicar “Continuar treino” | `app.js` (`renderHome`, `renderActiveBanner`, `dayDetailsHtml`) | OK |
-| Calendário e estados | C03 Dezembro/2026; C04 Sábado opcional (Jan/2027) | 7 estados + descanso opcional | navegar mês / dia / escolher treino | Sem falta antes do início; sábado/domingo opcional; conclusão automática; ciclos de 30 dias; 28/12 em andamento em Dez/2026 | `app.js` (`statusFor`, `previewDayInfo`, `sessionOnDate`), E2E calendário | Células de calendário no frame medem 42/36 px; revisar para ≥44 px na implementação |
+| Calendário e estados | C03 Dezembro/2026; C04 Sábado opcional (Jan/2027) | 7 estados + descanso opcional | navegar mês / dia / escolher treino | Sem falta antes do início; sábado/domingo opcional; conclusão automática; ciclos de 30 dias; 28/12 em andamento em Dez/2026 | `app.js` (`statusFor`, `previewDayInfo`, `sessionOnDate`), E2E calendário | Células do calendário corrigidas para 44 px no OpenPencil (28/12/2026) |
 | Ajustar plano | C05 Ajustar plano | editado / salvo | salvar ajustes | Divisão, nível, equipamento, limitações (ombro/joelho/lombar), ênfase feminina; após início vale no próximo ciclo; aviso CREF | `app.js` (`savePlanForm`, `ensureCycles`), `engine.js` | OK |
-| Execução e séries | D01 Execução em andamento | em andamento / concluído / editável | registrar / editar série | Carga 0–1000 kg até 2 casas (peso corporal opcional); reps 1–999; +10 XP idempotente; editar sem XP novo; trocar só antes da 1ª série | `app.js` (`completeSetAction`, `swapCurrentExercise`), E2E execução | Alguns chips compactos medem 32–40 px; revisar alvo ≥44 px na implementação |
+| Execução e séries | D01 Execução em andamento | em andamento / concluído / editável | registrar / editar série | Carga 0–1000 kg até 2 casas (peso corporal opcional); reps 1–999; +10 XP idempotente; editar sem XP novo; trocar só antes da 1ª série | `app.js` (`completeSetAction`, `swapCurrentExercise`), E2E execução | Alvos de toque <44 px corrigidos no OpenPencil (28/12/2026): chips, steppers, “Outro valor” e navegação |
 | Outro valor e Grade 1–30 | D02 Painel secundário de repetições | aberto / seleção 12 | usar valor personalizado | Grade 1–30 só em painel secundário; stepper −/+ 1–999; valor substitui atalho rápido; tela de execução continua limpa | `app.js` (`renderRepsGrid`, `selectRepsValue`), E2E repetições | OK |
 | Cronômetro de descanso | D03 Descanso | contando / fim / pulado | +15 s / pular / som | Tempo prescrito (90/120 s); próxima série; bloqueia registro enquanto aberto; som conforme configuração | `app.js` (`startRestTimer`, `tickRest`, `bellSound`), E2E descanso | OK |
 | Cancelar treino | D04 Confirmação | confirmação em 2 etapas | manter / cancelar | Marca falta; mantém XP das séries já registradas; não estorna; texto reflete o comportamento real | `app.js` (`cancelActiveSession`); revisão de texto | Texto da V21 prometia descartar séries/XP — V22 corrige a cópia; implementação precisa atualizar o texto |
@@ -26,7 +26,7 @@ Fase: **visual/protótipo no OpenPencil** · Página: **`V22 — Redesign Clean`
 | Admin e papéis | H01 Painel; H02 offline/sem sessão | online, offline, sem token, 403 | promover / remover professor | Só admin/staff altera papel; admin protegido; validação no servidor em cada chamada; aluno/professor recebem 403 | `scripts/rank-server.mjs` (`/api/admin/users`, `/api/admin/role`), `tests/admin-teacher.mjs`, `tests/rank-api-security.test.mjs` | OK |
 | Configurações e apagar histórico | F05 Configurações | confirmação aberta; online/offline | apagar histórico / sair | Preserva conta, perfil, IMC e plano; zera sessões, cargas, repetições, XP, baús, ranking, ofensiva, título e eventos; reset pendente se offline | `app.js` (`clearTrainingHistory`), E2E/reset | OK |
 | Estados transversais | S01 Biblioteca de estados | vazio, carregando, erro, offline, sucesso, desabilitado, foco, confirmação, mídia ausente | ações de saída/retry | Todo estado tem mensagem, causa e próxima ação; foco visível; não esconder conteúdo necessário | S01 + tokens/componentes V22 | Validar acessibilidade real (leitores de tela/contraste) na implementação |
-| Responsividade | R01 Desktop 1440 Início; R02 Tablet 768 Início; R03 Desktop 1440 Execução | desktop, tablet, mobile 390 | navegar/registrar/voltar | Mobile 5 abas inferiores; tablet rail 80 px; desktop barra lateral 240 px; sem rolagem horizontal; preserva contexto | R01–R03 + Design System | Testar em dispositivos/navegadores reais após aprovação |
+| Escopo 100% mobile | Todos os 34 frames mobile 390×844 | viewport única · 5 abas | navegar por 5 abas | Mobile 5 abas inferiores; sem desktop/tablet; aluno e professor sempre no celular; sem rolagem horizontal | Página V22 + Design System + docs | Testar em dispositivos físicos/navegadores móveis após aprovação |
 
 ## Estados obrigatórios da S01
 
@@ -36,14 +36,16 @@ Vazio · Carregando · Erro · Offline · Sucesso · Desabilitado · Foco · Con
 
 - [x] Paleta com texto sobre laranja em `Orange ink` para contraste AA/AAA.
 - [x] Alvos principais (botões, campos, abas, células de navegação) desenhados com ≥44 px.
-- [ ] Revisar chips compactos (cargas, filtros, células de calendário em C04) para ≥44 px na implementação.
+- [x] Chips compactos, células de calendário em C04, filtros, paginação, ações de professor/admin e confirmação corrigidos para ≥44 px no OpenPencil (28/12/2026).
 - [x] Foco visível documentado (anel laranja 3 px + offset 2 px) e variante `Focus`.
 - [x] Redução de movimento documentada (`prefers-reduced-motion`).
-- [x] Breakpoints documentados (360/390/430 · 768/1024 · 1280/1440/1920).
-- [ ] Teste real com leitor de tela e teclado apenas na implementação.
+- [x] Contraste: 2 ajustes de texto aplicados; lint `color-contrast` com 0 erros.
+- [x] Mobile-only: base 360/390/430 px em viewport única; desktop/tablet removidos.
+- [ ] Validar leitores de tela e teclado reais apenas na implementação.
+- [ ] Revisar textos micro abaixo de 12 px apontados pelo lint `min-text-size` na implementação (mantidos nesta fase para preservar a densidade dos frames).
 
 ## Evidências e limites desta fase
 
 - Este documento registra a **fase visual**; não declara testes de código executados nesta rodada.
 - Última suíte registrada em `docs/TESTES.md` (27/12/2026): engine 15/15, rank-api 1/1, rank-api-security OK, e2e-v21 24/24, profile-ranking 1/1, admin-teacher 1/1.
-- Pré-visualizações exportadas: `reports/v22-openpencil/` (43 PNGs; pasta gerada localmente e ignorada pelo Git).
+- Pré-visualizações exportadas: `reports/v22-openpencil/` (40 PNGs; pasta gerada localmente e ignorada pelo Git).
