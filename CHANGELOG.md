@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## [V22 — Redesign Clean (proposta visual no OpenPencil)] — 2026-12-28
+
+- **Nova página no arquivo `design/krateus-fit-MOBILE.FIG`:** `V22 — Redesign Clean` (id `1467688651:75`), sem alterar as páginas anteriores nem `src/v21/`, banco, dados, build ou deploy. A V21 permanece intacta.
+- **Entregue no OpenPencil:** mesa de revisão com tokens `V22 • Tokens` (modo Clean Dark), componentes `V22 / Button` (6 variantes), `V22 / StatusChip` (6 variantes) e `V22 / Input` (4 estados), capa/princípios, Design System, 38 telas/frames identificados — Acesso & Onboarding (A01–A06, B01–B05), Aluno (C01–C05), Execução/Descanso/Conclusão (D01–D05), Biblioteca & Anatomia (E01–E03), Progresso/Perfil/IMC (F01–F05), Professor & Admin (G01–G03, H01–H02), Responsividade (R01 desktop 1440, R02 tablet 768, R03 desktop execução) — além dos quadros S01 estados, V01 fluxos, V02 matriz e V03 relatório.
+- **Decisões principais:** 5 abas fixas no celular (Início, Calendário, Biblioteca, Progresso, Perfil), rail de 80px no tablet, barra lateral de 240px no desktop; Início abre no treino de hoje; GIF e anatomia 3D em painéis separados; “Outro valor / Grade 1–30” em painel secundário; copy corrigida de cancelamento (mantém XP das séries e marca falta); professor/aluno local e prévia explicitados; onboarding real de 4 perguntas sem IA fictícia.
+- **Validação e limites:** matriz V21 → V22 em `docs/V22-MATRIZ-VALIDACAO.md`, relatório de diferenças e bloqueios em `docs/V22-ENTREGA-FASE-VISUAL.md`; 43 prévias locais em `reports/v22-openpencil/` (fora do Git). Nenhum teste de código foi executado nesta fase visual; bloqueios mantidos: vínculo real professor/aluno, `teacherData` compartilhado, anatomia 3D real não reproduzida nos frames, mídia/GIFs reais não embutidos, API local sem HTTPS de produção e revisão profissional/CREF pendente.
+- **Entradas ChatGPT:** prompt mestre, protótipo HTML, levantamento V21, ZIP com 33 imagens e referências do OpenPencil copiados para `sources/received-chatgpt-v22/` (fora do Git).
+- **Gate:** aguardando aprovação explícita do proprietário antes de qualquer implementação na V21.
+
 ## [OpenPencil mobile v2 — Treino primeiro (proposta para aprovação)] — 2026-12-27
 
 - **Nova página no arquivo `design/krateus-fit-MOBILE.FIG`:** `03 · Mobile v2 — Treino primeiro`, com quadro de proposta, 6 telas mobile 390×844 (sem barras de rolagem), fluxo de interação e notas de aprovação.
